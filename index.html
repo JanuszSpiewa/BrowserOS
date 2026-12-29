@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrowserOS v3.4</title>
+  <style>
+    :root{--bg:#0d1117;--bgp:rgba(22,27,34,.93);--bgt:#1c222b;--fg:#e6edf3;--mut:#8b949e;--grn:#3fb950;--blu:#58a6ff;--cyn:#39c5cf;--pur:#bc8cff;--yel:#d29922;--red:#f85149;--brd:#30363d;--tbh:44px;--ui:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Cascadia Code","Fira Code",Consolas,monospace}
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;overflow:hidden;background:#070b12;color:var(--fg);font-family:var(--ui);user-select:none}
+    .hidden{display:none!important}
+    #desktop{position:relative;width:100vw;height:calc(100vh - var(--tbh));background:#090d16 center/cover no-repeat;overflow:hidden}
+    #desktop-icons{position:absolute;inset:14px;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:10px;pointer-events:none}
+    .desk-icon{width:88px;padding:8px 6px;border-radius:8px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;pointer-events:auto;text-align:center}
+    .desk-icon:hover{background:rgba(255,255,255,.1)}
+    .desk-icon.selected{background:rgba(88,166,255,.24);border-color:rgba(88,166,255,.55)}
+    .desk-icon-glyph{font-size:30px;line-height:1;filter:drop-shadow(0 2px 5px rgba(0,0,0,.75))}
+    .desk-icon-label{font-size:12px;line-height:1.25;text-shadow:0 1px 4px rgba(0,0,0,.95);word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    #desktop-windows{position:absolute;inset:0;pointer-events:none}
+    #context-menu,#start-menu{position:fixed;background:var(--bgp);backdrop-filter:blur(16px);border:1px solid var(--brd);border-radius:10px;box-shadow:0 14px 36px rgba(0,0,0,.65);padding:6px;display:flex;flex-direction:column;gap:3px}
+    #context-menu{width:215px;z-index:10001}
+    #start-menu{left:10px;bottom:calc(var(--tbh) + 8px);width:265px;z-index:10000}
+    .ctx-sep{height:1px;background:var(--brd);margin:4px 6px}
+    .sm-header{padding:6px 10px 8px;border-bottom:1px solid var(--brd);margin-bottom:4px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between}
+    .sm-item{border:none;background:transparent;color:var(--fg);padding:6px 10px;border-radius:6px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;text-align:left}
+    .sm-item:hover{background:rgba(88,166,255,.18)}
+    .sm-item.danger:hover{background:rgba(248,81,73,.2);color:var(--red)}
+    .os-window{position:absolute;display:flex;flex-direction:column;min-width:260px;min-height:220px;background:var(--bg);border:1px solid var(--brd);border-radius:10px;box-shadow:0 16px 42px rgba(0,0,0,.55);overflow:hidden;resize:both;pointer-events:auto}
+    .os-window.active{border-color:rgba(88,166,255,.65);box-shadow:0 20px 55px rgba(0,0,0,.72)}
+    .os-window.maximized{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;resize:none}
+    .win-titlebar{height:36px;background:var(--bgt);border-bottom:1px solid var(--brd);display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 12px;cursor:grab;flex-shrink:0}
+    .win-titlebar:active{cursor:grabbing}
+    .win-title-left{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;overflow:hidden;white-space:nowrap}
+    .win-controls{display:flex;gap:6px}
+    .win-ctrl-btn{width:26px;height:24px;border:none;border-radius:5px;background:transparent;color:var(--mut);font-size:13px;font-weight:bold;cursor:pointer}
+    .win-ctrl-btn:hover{background:rgba(255,255,255,.1);color:var(--fg)}
+    .win-ctrl-btn.close:hover{background:var(--red);color:#fff}
+    .win-body{flex:1;overflow:hidden;display:flex;flex-direction:column;user-select:text}
+    #taskbar{height:var(--tbh);background:var(--bgp);backdrop-filter:blur(12px);border-top:1px solid var(--brd);display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:10px;position:relative;z-index:9999}
+    #start-btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--brd);background:linear-gradient(180deg,#1f2937,#161b22);color:var(--fg);font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px}
+    #start-btn:hover,#start-btn.open{border-color:var(--blu);color:var(--blu)}
+    #taskbar-windows{flex:1;display:flex;align-items:center;gap:6px;overflow-x:auto}
+    .tb-win-btn{height:30px;max-width:190px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:rgba(255,255,255,.05);color:var(--mut);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+    .tb-win-btn.active{background:rgba(88,166,255,.16);border-color:rgba(88,166,255,.5);color:var(--fg)}
+    .tb-win-btn.minimized{opacity:.65}
+    #tray{display:flex;gap:14px;font-size:12px;color:var(--mut);flex-shrink:0;align-items:center}
+    #tray-clock{color:var(--fg);font-variant-numeric:tabular-nums}
+    .term-root{height:100%;padding:12px;overflow-y:auto;cursor:text;font-family:var(--mono);font-size:13.5px;line-height:1.48}
+    .term-root.alt-active{padding:0;overflow:hidden;cursor:default}
+    .term-line{white-space:pre-wrap;word-break:break-word}
+    .term-line.error{color:var(--red)}.term-line.info{color:var(--mut)}
+    .term-prompt-row{display:flex;gap:6px;margin-top:2px}
+    .term-prompt-label{white-space:nowrap;user-select:none}
+    .p-user{color:var(--grn);font-weight:bold}.p-path{color:var(--blu);font-weight:bold}
+    .term-input{flex:1;background:transparent;border:none;outline:none;color:var(--fg);font:inherit;padding:0;caret-color:var(--grn)}
+    .term-alt{height:100%;display:flex;flex-direction:column;background:var(--bg);outline:none;font-family:var(--mono);font-size:13px}
+    .tui-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;background:#161b22;border-top:1px solid var(--brd);font-size:12.5px;user-select:none;gap:8px;flex-wrap:wrap}
+    .tui-bar.top{border-top:none;border-bottom:1px solid var(--brd)}
+    .tui-btn{background:transparent;border:none;color:var(--fg);font:inherit;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+    .tui-btn:hover{color:var(--grn)}
+    .tui-key{background:var(--fg);color:var(--bg);padding:0 5px;font-weight:bold;border-radius:2px}
+    .nano-header{display:flex;justify-content:space-between;background:var(--fg);color:var(--bg);padding:4px 12px;font-weight:bold}
+    .nano-textarea,.np-textarea{flex:1;width:100%;background:var(--bg);color:var(--fg);border:none;outline:none;resize:none;padding:12px;font-family:var(--mono);font-size:13.5px;line-height:1.5;tab-size:2}
+    .nano-status{min-height:26px;padding:3px 12px;background:#161b22;border-top:1px solid var(--brd);color:var(--yel);display:flex;align-items:center;justify-content:space-between;font-size:12.5px}
+    .btop-grid{flex:1;padding:8px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:10px;overflow:hidden;background:#090d14}
+    .btop-box{position:relative;border:1px solid var(--brd);border-radius:6px;padding:12px 10px 8px;display:flex;flex-direction:column;gap:6px;background:var(--bg);min-height:0}
+    .btop-box.cpu{border-color:rgba(88,166,255,.45)}.btop-box.mem{border-color:rgba(63,185,80,.45)}.btop-box.net{border-color:rgba(188,140,255,.45)}.btop-box.proc{border-color:rgba(57,197,207,.45)}
+    .btop-title{position:absolute;top:-9px;left:10px;background:var(--bg);padding:0 6px;font-size:12px;font-weight:bold}
+    .btop-box.cpu .btop-title{color:var(--blu)}.btop-box.mem .btop-title{color:var(--grn)}.btop-box.net .btop-title{color:var(--pur)}.btop-box.proc .btop-title{color:var(--cyn)}
+    .btop-spark{font-size:15px;letter-spacing:1px;white-space:nowrap;overflow:hidden}
+    .btop-meter{display:flex;align-items:center;gap:8px;font-size:12px}
+    .btop-bar-bg{flex:1;height:10px;background:var(--bgt);border-radius:2px;overflow:hidden}
+    .btop-bar-fill{height:100%;transition:width .25s}
+    .btop-proc-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;font-size:12px}
+    .btop-proc-row{display:grid;grid-template-columns:44px 1fr 48px 42px;gap:6px;padding:3px 6px;border-radius:3px;cursor:pointer}
+    .btop-proc-row.head{color:var(--mut);font-weight:bold;border-bottom:1px solid var(--brd);cursor:default}
+    .btop-proc-row.selected{background:rgba(57,197,207,.22);color:#fff}
+    .mc-panes{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;background:#081221;overflow:hidden}
+    .mc-pane{border:1px solid #2b4c7e;background:#0a1729;display:flex;flex-direction:column;overflow:hidden}
+    .mc-pane.active{border-color:var(--cyn)}
+    .mc-pane-head{background:#132a4a;color:var(--cyn);padding:3px 8px;font-weight:bold;white-space:nowrap;overflow:hidden;border-bottom:1px solid #2b4c7e}
+    .mc-pane.active .mc-pane-head{background:#1d4ed8;color:#fff}
+    .mc-list{flex:1;overflow-y:auto;padding:4px 0}
+    .mc-row{display:flex;justify-content:space-between;padding:2px 8px;cursor:pointer;white-space:nowrap}
+    .mc-row.dir{color:#79c0ff;font-weight:bold}.mc-row.selected{background:#1f6feb;color:#fff}
+    .tui-scroll{flex:1;overflow-y:auto;padding:8px 12px;white-space:pre-wrap;word-break:break-word;line-height:1.45}
+    .less-line{display:flex;gap:10px}.less-ln{color:var(--mut);min-width:38px;text-align:right}
+    mark.less-hit{background:var(--yel);color:#000;padding:0 2px}
+    .jless-row{display:flex;padding:1px 6px;border-radius:3px;cursor:pointer;white-space:pre}
+    .jless-row.selected{background:rgba(88,166,255,.22)}
+    .j-key{color:var(--blu)}.j-str{color:var(--grn)}.j-num{color:var(--yel)}.j-bool{color:var(--pur)}.j-mut{color:var(--mut)}
+    .app-toolbar,.sub-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#161b22;border-bottom:1px solid var(--brd);flex-wrap:wrap}
+    .sub-bar{background:#11161f;padding:5px 10px;font-size:12px}
+    .app-btn{background:var(--bg);color:var(--fg);border:1px solid var(--brd);border-radius:5px;padding:4px 10px;font-size:12.5px;font-family:inherit;cursor:pointer;white-space:nowrap}
+    .app-btn:hover{border-color:var(--blu);color:var(--blu)}
+    .app-btn.primary{border-color:rgba(88,166,255,.5);background:rgba(88,166,255,.14)}
+    .app-btn.green{border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.14);color:#7ee787}
+    .app-btn.danger:hover{border-color:var(--red);color:var(--red)}
+    .app-input{flex:1;min-width:120px;background:var(--bg);color:var(--fg);border:1px solid var(--brd);border-radius:5px;padding:4px 8px;font-size:12.5px;font-family:var(--mono);outline:none}
+    .app-input:focus{border-color:var(--blu)}
+    .fm-list{flex:1;overflow-y:auto;padding:6px}
+    .fm-row{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+    .fm-row:hover{background:rgba(255,255,255,.06)}
+    .np-statusbar{padding:4px 10px;background:#161b22;border-top:1px solid var(--brd);font-size:12px;color:var(--mut);display:flex;justify-content:space-between}
+    .frame-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;background:#0d1117}
+    .app-frame{flex:1;width:100%;height:100%;border:none;background:#fff}
+    .webssh-launch{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#05070b;padding:24px}
+    .br-home{flex:1;overflow-y:auto;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:18px;background:radial-gradient(circle at top,#131c2e,#0d1117)}
+    .br-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;width:100%;max-width:520px}
+    .br-tile{background:#161b22;border:1px solid var(--brd);border-radius:8px;padding:14px 10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:13px}
+    .br-tile:hover{border-color:var(--blu)}
+    .wp-body,.sys-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;font-size:13px}
+    .wp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px}
+    .wp-card{border:2px solid var(--brd);border-radius:8px;overflow:hidden;cursor:pointer;background:#11161f}
+    .wp-card.active{border-color:var(--grn)}
+    .wp-preview{height:68px;background-position:center}
+    .wp-dropzone{border:1px dashed var(--brd);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .wp-dropzone.dragover{border-color:var(--blu);background:rgba(88,166,255,.08)}
+    .sys-hero{display:flex;align-items:center;gap:14px;padding:14px;background:#161b22;border:1px solid var(--brd);border-radius:8px}
+    .sys-table{width:100%;border-collapse:collapse;font-size:12.5px}
+    .sys-table th,.sys-table td{border:1px solid var(--brd);padding:7px 10px;text-align:left}
+    .sys-table th{background:#161b22;color:var(--mut)}
+    #bsod-overlay{position:fixed;inset:0;z-index:99999;background:#0078d7;color:#fff;padding:8% 12%;display:flex;flex-direction:column;gap:20px;cursor:pointer}
+    .calc-wrap{flex:1;display:flex;flex-direction:column;padding:10px;gap:10px;background:#0b0f16;outline:none}
+    .calc-disp{background:#161b22;border:1px solid var(--brd);border-radius:8px;padding:10px 14px;text-align:right;font-family:var(--mono)}
+    .calc-expr{font-size:12px;color:var(--mut);min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .calc-val{font-size:28px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .calc-keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+    .calc-btn{border:1px solid var(--brd);border-radius:7px;background:#161b22;color:var(--fg);font-size:16px;font-weight:600;cursor:pointer;font-family:var(--ui)}
+    .calc-btn:hover{background:#212834;border-color:var(--blu)}
+    .calc-btn.op{color:var(--blu);background:#131c2b}.calc-btn.eq{background:rgba(63,185,80,.22);border-color:rgba(63,185,80,.5);color:#7ee787}.calc-btn.clr{color:var(--red)}
+  </style>
+</head>
+<body>
+  <div id="desktop"><div id="desktop-icons"></div><div id="desktop-windows"></div></div>
+  <div id="context-menu" class="hidden">
+    <button class="sm-item" data-ctx="terminal"><span>💻</span><span>Otwórz Terminal</span></button>
+    <button class="sm-item" data-ctx="browser"><span>🧭</span><span>Przeglądarka</span></button>
+    <button class="sm-item" data-ctx="calc"><span>🧮</span><span>Kalkulator</span></button>
+    <button class="sm-item" data-ctx="newfile"><span>📄</span><span>Nowy plik</span></button>
+    <button class="sm-item" data-ctx="newdir"><span>📁</span><span>Nowy folder</span></button>
+    <div class="ctx-sep"></div>
+    <button class="sm-item" data-ctx="wallpaper"><span>🎨</span><span>Zmień tapetę</span></button>
+    <button class="sm-item" data-ctx="system"><span>🐧</span><span>O systemie</span></button>
+  </div>
+  <div id="start-menu" class="hidden">
+    <div class="sm-header"><strong>BrowserOS v3.4</strong><span>user@browseros</span></div>
+    <button class="sm-item" data-launch="terminal"><span>💻</span><span>Terminal</span></button>
+    <button class="sm-item" data-launch="browser"><span>🧭</span><span>Przeglądarka</span></button>
+    <button class="sm-item" data-launch="files"><span>📁</span><span>Eksplorator plików</span></button>
+    <button class="sm-item" data-launch="notepad"><span>📝</span><span>Edytor tekstu</span></button>
+    <button class="sm-item" data-launch="calc"><span>🧮</span><span>Kalkulator</span></button>
+    <button class="sm-item" data-launch="webssh"><span>🌐</span><span>WebSSH</span></button>
+    <button class="sm-item" data-launch="wallpaper"><span>🎨</span><span>Tapety i wygląd</span></button>
+    <button class="sm-item" data-launch="system"><span>🐧</span><span>System i twórcy</span></button>
+    <div class="ctx-sep"></div>
+    <button class="sm-item" id="sm-export"><span>💾</span><span>Eksportuj dane (.json)</span></button>
+    <button class="sm-item" id="sm-import"><span>📂</span><span>Importuj dane (.json)</span></button>
+    <button class="sm-item danger" id="sm-reset"><span>🔄</span><span>Resetuj system plików</span></button>
+  </div>
+  <div id="taskbar">
+    <button id="start-btn" type="button"><span>🖥️</span><span>Start</span></button>
+    <div id="taskbar-windows"></div>
+    <div id="tray"><span id="tray-vfs">VFS: 0 KB</span><span id="tray-clock">00:00</span></div>
+  </div>
+  <div id="bsod-overlay" class="hidden">
+    <div style="font-size:84px;line-height:1">:(</div>
+    <div style="font-size:24px;max-width:680px;line-height:1.4">Twój system napotkał brak zbędnej telemetrii i wymuszonych aktualizacji o 02:30 w nocy. W Micro$$hit Windoze teraz byś czekał 45 minut na „Przygotowywanie systemu Windows”.</div>
+    <div style="font-size:16px;opacity:.9">Postęp zbierania danych: 0% ukończono<br><br>Kod: <b>BROWSEROS_ZERO_BLOAT_0xC0FFEE</b><br>(Kliknij lub naciśnij Esc, aby wrócić do BrowserOS)</div>
+  </div>
+
+  <script>
+    const el = (t, p = {}, ...k) => {
+      const n = document.createElement(t);
+      for (const [k1, v] of Object.entries(p)) {
+        if (k1 === "css") n.style.cssText = v;
+        else if (k1 === "txt") n.textContent = v;
+        else if (k1 === "html") n.innerHTML = v;
+        else if (k1 === "attrs") Object.entries(v).forEach(([a, b]) => n.setAttribute(a, b));
+        else if (k1.startsWith("on")) n.addEventListener(k1.slice(2).toLowerCase(), v);
+        else n[k1] = v;
+      }
+      n.append(...k.flat().filter((x) => x != null));
+      return n;
+    };
+
+    const SysStats = { bootTime: Date.now(), netReq: 0, netBytes: 0, lastHost: "-", lastMs: 0, cpuH: Array(28).fill(6), netH: Array(28).fill(0) };
+    const WALLPAPERS = [
+      { id: "aurora", name: "Aurora Nocna", css: "radial-gradient(circle at 18% 20%,rgba(88,166,255,.24),transparent 45%),radial-gradient(circle at 82% 75%,rgba(63,185,80,.18),transparent 50%),linear-gradient(135deg,#0b101b,#111927 55%,#0a0f18)" },
+      { id: "cyber", name: "Cyberpunk Neon", css: "radial-gradient(circle at 20% 25%,rgba(236,72,153,.28),transparent 48%),radial-gradient(circle at 80% 80%,rgba(56,189,248,.25),transparent 50%),linear-gradient(135deg,#13091f,#1a1033 55%,#090d1a)" },
+      { id: "matrix", name: "Szmaragdowy", css: "radial-gradient(circle at 50% 20%,rgba(16,185,129,.24),transparent 55%),linear-gradient(160deg,#03110b,#071b13 60%,#030906)" },
+      { id: "sunset", name: "Zachód Słońca", css: "radial-gradient(circle at 75% 20%,rgba(249,115,22,.28),transparent 50%),radial-gradient(circle at 20% 85%,rgba(168,85,247,.2),transparent 50%),linear-gradient(135deg,#1a0b12,#241118 55%,#0d0912)" },
+      { id: "grid", name: "Siatka Retro", css: "linear-gradient(rgba(88,166,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(88,166,255,.08) 1px,transparent 1px),linear-gradient(135deg,#080d16,#0e1624)", size: "36px 36px,36px 36px,100% 100%" },
+      { id: "oled", name: "Grafit Minimal", css: "linear-gradient(180deg,#0c1016,#07090d)" }
+    ];
+
+    class VFS {
+      constructor(key = "browseros_vfs_v3") { this.key = key; this.ls = new Set(); this.root = this.load() || this.seed(); this.save(false); }
+      subscribe(fn) { this.ls.add(fn); return () => this.ls.delete(fn); }
+      notify() { for (const fn of this.ls) try { fn(); } catch {} }
+      seed() {
+        const now = Date.now(), app = (a, l, i) => ({ type: "file", mtime: now, content: JSON.stringify({ app: a, label: l, icon: i }) });
+        return {
+          type: "dir", mtime: now, children: {
+            bin: { type: "dir", mtime: now, children: {} },
+            etc: { type: "dir", mtime: now, children: {
+              hostname: { type: "file", mtime: now, content: "browseros\n" },
+              motd: { type: "file", mtime: now, content: "BrowserOS v3.4 — Wpisz 'help', aby zobaczyć polecenia.\n" },
+              "wallpaper.json": { type: "file", mtime: now, content: JSON.stringify({ type: "preset", id: "aurora", dim: .25, fit: "cover" }) }
+            }},
+            home: { type: "dir", mtime: now, children: { user: { type: "dir", mtime: now, children: {
+              ".ssh": { type: "dir", mtime: now, children: {} },
+              Desktop: { type: "dir", mtime: now, children: {
+                "Terminal.app": app("terminal", "Terminal", "💻"), "Przegladarka.app": app("browser", "Przeglądarka", "🧭"),
+                "Pliki.app": app("files", "Eksplorator", "📁"), "Notatnik.app": app("notepad", "Edytor", "📝"),
+                "Kalkulator.app": app("calc", "Kalkulator", "🧮"), "WebSSH.app": app("webssh", "WebSSH", "🌐"),
+                "Tapety.app": app("wallpaper", "Tapety", "🎨"), "System.app": app("system", "System", "🐧"),
+                "demo.html": { type: "file", mtime: now, content: "<body style='font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;padding:36px;text-align:center'><h1 style='color:#3fb950'>JanuszSpiewa — GitHub</h1><p style='color:#8b949e'>Strona w VFS BrowserOS</p><a href='https://github.com/JanuszSpiewa/' target='_blank' rel='noopener' style='display:inline-block;margin-top:14px;padding:10px 20px;background:#238636;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold'>Otwórz github.com/JanuszSpiewa ↗</a></body>" },
+                "readme.txt": { type: "file", mtime: now, content: "BrowserOS v3.4\nTUI: btop, mc, nano, less, jless, watch\nSieć: curl, dig, browser, ssh/webssh\nNarzędzia: calc, exportfs, importfs\n" }
+              }}
+            }}}}
+          }
+        };
+      }
+      load() { try { const r = localStorage.getItem(this.key); return r ? JSON.parse(r) : null; } catch { return null; } }
+      save(emit = true) { try { localStorage.setItem(this.key, JSON.stringify(this.root)); } catch { throw new Error("Brak miejsca w localStorage"); } if (emit) this.notify(); }
+      reset() { this.root = this.seed(); this.save(true); }
+      resolvePath(cwd, t = "", home = "/home/user") {
+        if (!t) return cwd;
+        let p = t === "~" ? home : t.startsWith("~/") ? home + t.slice(1) : t;
+        const st = [];
+        for (const x of (p.startsWith("/") ? p : `${cwd}/${p}`).split("/")) { if (!x || x === ".") continue; if (x === "..") st.pop(); else st.push(x); }
+        return "/" + st.join("/");
+      }
+      getNode(abs) { if (abs === "/") return this.root; let c = this.root; for (const p of abs.split("/").filter(Boolean)) { if (!c || c.type !== "dir" || !c.children[p]) return null; c = c.children[p]; } return c; }
+      getParentAndName(abs) { if (abs === "/") return { parent: null, name: "/" }; const ps = abs.split("/").filter(Boolean), name = ps.pop(); return { parent: this.getNode("/" + ps.join("/")), name }; }
+      readFile(abs) { const n = this.getNode(abs); if (!n) throw new Error(`Brak: ${abs}`); if (n.type !== "file") throw new Error(`${abs} to katalog`); return n.content; }
+      writeFile(abs, txt, app = false) {
+        const { parent, name } = this.getParentAndName(abs);
+        if (!parent || parent.type !== "dir") throw new Error(`Zła ścieżka: ${abs}`);
+        const ex = parent.children[name]; if (ex?.type === "dir") throw new Error(`${abs} to katalog`);
+        parent.children[name] = { type: "file", mtime: Date.now(), content: (app && ex ? ex.content : "") + txt }; this.save(true);
+      }
+      mkdir(abs) {
+        const { parent, name } = this.getParentAndName(abs);
+        if (!parent || parent.type !== "dir") throw new Error(`Brak rodzica: ${abs}`);
+        if (parent.children[name]) throw new Error(`Już istnieje: ${abs}`);
+        parent.children[name] = { type: "dir", mtime: Date.now(), children: {} }; this.save(true);
+      }
+      rm(abs) { if (abs === "/") throw new Error("Nie można usunąć '/'"); const { parent, name } = this.getParentAndName(abs); if (!parent?.children[name]) throw new Error(`Brak: ${abs}`); delete parent.children[name]; this.save(true); }
+      listDir(abs) {
+        const n = this.getNode(abs); if (!n) throw new Error(`Brak: ${abs}`);
+        if (n.type !== "dir") return [{ name: abs.split("/").pop(), node: n }];
+        return Object.keys(n.children).sort((a, b) => n.children[a].type !== n.children[b].type ? (n.children[a].type === "dir" ? -1 : 1) : a.localeCompare(b)).map((name) => ({ name, node: n.children[name] }));
+      }
+    }
+
+    const exportVFS = (vfs) => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(vfs.root, null, 2)], { type: "application/json" }));
+      el("a", { href: url, download: `browseros-vfs-${new Date().toISOString().slice(0, 10)}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const importVFS = (vfs) => {
+      const fIn = el("input", { type: "file", accept: ".json,application/json" });
+      fIn.onchange = () => {
+        const f = fIn.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => { try { const p = JSON.parse(r.result); if (!p || p.type !== "dir" || !p.children) throw new Error("Zły format VFS"); vfs.root = p; vfs.save(true); } catch (e) { alert("Błąd: " + e.message); } };
+        r.readAsText(f);
+      };
+      fIn.click();
+    };
+
+    class Shell {
+      constructor(vfs, cmds, wm) {
+        this.vfs = vfs; this.commands = cmds; this.wm = wm;
+        this.env = { USER: "user", HOME: "/home/user", HOSTNAME: "browseros", PWD: "/home/user", WEBSSH_URL: "https://sshdock.com/app" };
+        this.cwd = this.env.HOME; this.history = [];
+      }
+      splitCommands(inp) {
+        const segs = []; let c = "", q = null;
+        for (let i = 0; i < inp.length; i++) {
+          const ch = inp[i];
+          if (q) { if (ch === q) q = null; c += ch; continue; }
+          if (ch === '"' || ch === "'") { q = ch; c += ch; }
+          else if (ch === ";") { segs.push({ cmd: c.trim(), op: ";" }); c = ""; }
+          else if (ch === "&" && inp[i + 1] === "&") { segs.push({ cmd: c.trim(), op: "&&" }); c = ""; i++; }
+          else c += ch;
+        }
+        if (q) throw new Error("Niezamknięty cudzysłów");
+        if (c.trim()) segs.push({ cmd: c.trim(), op: null });
+        return segs;
+      }
+      tokenize(inp) {
+        const tok = []; let c = "", q = null, wq = false;
+        const push = () => { if (c.length || wq) { tok.push({ type: "w", v: c, q: wq }); c = ""; wq = false; } };
+        for (let i = 0; i < inp.length; i++) {
+          const ch = inp[i];
+          if (q) { if (ch === q) q = null; else c += ch; continue; }
+          if (ch === '"' || ch === "'") { q = ch; wq = true; }
+          else if (/\s/.test(ch)) push();
+          else if (ch === "|") { push(); tok.push({ type: "p" }); }
+          else if (ch === ">") { push(); tok.push({ type: "r", m: inp[i + 1] === ">" ? (i++, ">>") : ">" }); }
+          else c += ch;
+        }
+        if (q) throw new Error("Niezamknięty cudzysłów");
+        push(); return tok;
+      }
+      parsePipeline(inp) {
+        const tk = this.tokenize(inp); if (!tk.length) return { stages: [], redir: null };
+        const stages = [[]]; let redir = null;
+        for (let i = 0; i < tk.length; i++) {
+          if (tk[i].type === "p") stages.push([]);
+          else if (tk[i].type === "r") { const nx = tk[++i]; if (!nx || nx.type !== "w") throw new Error("Brak pliku po >"); redir = { m: tk[i - 1].m, f: nx.v }; }
+          else stages[stages.length - 1].push(tk[i]);
+        }
+        return { stages, redir };
+      }
+      expandEnv(a) { return a.replace(/\$([A-Z_]+)/g, (_, n) => this.env[n] ?? ""); }
+      expandGlob(pat) {
+        if (!pat.includes("*") && !pat.includes("?")) return [pat];
+        const i = pat.lastIndexOf("/"), dp = i >= 0 ? pat.slice(0, i + 1) : "", np = i >= 0 ? pat.slice(i + 1) : pat;
+        try {
+          const rx = new RegExp(`^${np.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
+          const m = this.vfs.listDir(this.vfs.resolvePath(this.cwd, dp || ".", this.env.HOME)).map((e) => e.name).filter((n) => rx.test(n)).map((n) => dp + n);
+          return m.length ? m : [pat];
+        } catch { return [pat]; }
+      }
+      async executeSinglePipeline(str, ui) {
+        const { stages, redir } = this.parsePipeline(str); let pipe = "";
+        for (const st of stages) {
+          if (!st.length) throw new Error("Pusty potok");
+          const fn = this.commands[st[0].v]; if (!fn) throw new Error(`${st[0].v}: nieznane polecenie`);
+          const args = []; for (const t of st.slice(1)) { const ex = this.expandEnv(t.v); args.push(...(t.q ? [ex] : this.expandGlob(ex))); }
+          pipe = (await fn(args, { vfs: this.vfs, shell: this, stdin: pipe, ui, wm: this.wm })) ?? "";
+        }
+        if (redir) { this.vfs.writeFile(this.vfs.resolvePath(this.cwd, redir.f, this.env.HOME), pipe, redir.m === ">>"); return ""; }
+        return pipe;
+      }
+      async execute(raw, ui) {
+        const tr = raw.trim(); if (!tr) return ""; this.history.push(tr); let out = "";
+        for (const seg of this.splitCommands(tr)) {
+          if (!seg.cmd) continue;
+          try { const r = await this.executeSinglePipeline(seg.cmd, ui); if (r) out += r; }
+          catch (e) { if (seg.op === ";") { if (ui) ui.print(e.message + "\n", "error"); } else { if (out && ui) ui.print(out); throw e; } }
+        }
+        return out;
+      }
+      autocomplete(val) {
+        const ps = val.split(/\s+/), last = ps[ps.length - 1];
+        if (ps.length === 1) return Object.keys(this.commands).filter((c) => c.startsWith(last));
+        try {
+          const i = last.lastIndexOf("/"), dp = i >= 0 ? last.slice(0, i + 1) : "", pf = i >= 0 ? last.slice(i + 1) : last;
+          return this.vfs.listDir(this.vfs.resolvePath(this.cwd, dp || ".", this.env.HOME)).map((e) => e.node.type === "dir" ? e.name + "/" : e.name).filter((n) => n.startsWith(pf)).map((n) => dp + n);
+        } catch { return []; }
+      }
+    }
+
+    const tuiBtn = (k, l, fn) => el("button", { type: "button", className: "tui-btn", onclick: fn }, el("span", { className: "tui-key", txt: k }), el("span", { txt: l }));
+    const toSpark = (arr, max = 100) => { const ch = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]; return arr.map((v) => ch[Math.round(Math.max(0, Math.min(1, v / max)) * 7)]).join(""); };
+
+    function launchNano(abs, init, isNew, ctx) {
+      return new Promise((resolve) => {
+        let saved = init, dirty = false, conf = false;
+        const tC = el("span"), tR = el("span"), stTxt = el("span"), stBtns = el("div", { css: "display:flex;gap:8px" }), pos = el("span", { css: "color:var(--mut)" });
+        const ta = el("textarea", { className: "nano-textarea", spellcheck: false, value: init });
+        const upd = () => { tC.textContent = abs; tR.textContent = dirty ? "[Zmodyfikowano]" : isNew ? "[Nowy]" : ""; const b = ta.value.slice(0, ta.selectionStart).split("\n"); pos.textContent = `Ln ${b.length}, Kol ${b[b.length - 1].length + 1}`; };
+        const setSt = (m) => { stTxt.textContent = m; stBtns.innerHTML = ""; };
+        const save = () => { try { ctx.vfs.writeFile(abs, ta.value, false); saved = ta.value; dirty = false; isNew = false; upd(); setSt(`[ Zapisano ${ta.value.split("\n").length} linii ]`); return true; } catch (e) { setSt(`[ Błąd: ${e.message} ]`); return false; } };
+        const exit = () => { ctx.ui.exitAltScreen(); resolve(""); };
+        const cancel = () => { conf = false; setSt(""); ta.focus(); };
+        const tryExit = () => { if (!dirty) return exit(); conf = true; stTxt.textContent = "Zapisać zmiany?"; stBtns.innerHTML = ""; stBtns.append(tuiBtn("T", "Tak", () => { if (save()) exit(); }), tuiBtn("N", "Nie", exit), tuiBtn("Esc", "Anuluj", cancel)); };
+        const c = el("div", { className: "term-alt" }, el("div", { className: "nano-header" }, el("span", { txt: "BrowserOS nano" }), tC, tR), ta, el("div", { className: "nano-status" }, stTxt, stBtns), el("div", { className: "tui-bar" }, el("div", { css: "display:flex;gap:14px" }, tuiBtn("^O/^S", "Zapisz", () => { save(); ta.focus(); }), tuiBtn("^X", "Wyjdź", tryExit)), pos));
+        ta.oninput = () => { dirty = ta.value !== saved; if (conf) cancel(); else setSt(""); upd(); };
+        ta.onkeyup = upd; ta.onclick = upd;
+        c.onkeydown = (e) => {
+          const k = e.key.toLowerCase();
+          if (conf) { if (k === "t" || k === "y") { e.preventDefault(); if (save()) exit(); } else if (k === "n") { e.preventDefault(); exit(); } else if (e.key === "Escape") { e.preventDefault(); cancel(); } return; }
+          if ((e.ctrlKey || e.metaKey) && (k === "o" || k === "s")) { e.preventDefault(); save(); }
+          else if ((e.ctrlKey || e.metaKey) && k === "x") { e.preventDefault(); tryExit(); }
+          else if (e.key === "Tab") { e.preventDefault(); const s = ta.selectionStart, end = ta.selectionEnd; ta.value = ta.value.slice(0, s) + "  " + ta.value.slice(end); ta.selectionStart = ta.selectionEnd = s + 2; ta.dispatchEvent(new Event("input")); }
+        };
+        upd(); setSt(isNew ? "[ Nowy plik ]" : "[ Gotowy ]"); ctx.ui.enterAltScreen(c, () => ta.focus());
+      });
+    }
+
+    function launchBtop(ctx) {
+      return new Promise((resolve) => {
+        const tR = el("span", { css: "color:var(--mut)" }), cpuSp = el("div", { className: "btop-spark", css: "color:var(--blu)" }), cpuM = el("div");
+        const memW = el("div", { css: "display:flex;flex-direction:column;gap:6px" }), netSp = el("div", { className: "btop-spark", css: "color:var(--pur)" });
+        const netI = el("div", { css: "font-size:12px;color:var(--mut);line-height:1.5" }), procL = el("div", { className: "btop-proc-list" });
+        let sel = 0, procs = [], closed = false;
+        const exit = () => { if (closed) return; closed = true; clearInterval(tmr); ctx.ui.exitAltScreen(); resolve(""); };
+        ctx.ui.onDisposeHooks.add(exit);
+        const kill = () => { if (procs[sel]) { ctx.wm.closeWindow(procs[sel].id); render(); } };
+        const c = el("div", { className: "term-alt", tabIndex: 0 },
+          el("div", { className: "tui-bar top" }, el("strong", { css: "color:var(--cyn)", txt: "btop — BrowserOS" }), tR),
+          el("div", { className: "btop-grid" },
+            el("div", { className: "btop-box cpu" }, el("div", { className: "btop-title", txt: "cpu / js" }), cpuSp, cpuM),
+            el("div", { className: "btop-box mem" }, el("div", { className: "btop-title", txt: "mem / vfs" }), memW),
+            el("div", { className: "btop-box net" }, el("div", { className: "btop-title", txt: "net" }), netSp, netI),
+            el("div", { className: "btop-box proc" }, el("div", { className: "btop-title", txt: "proc (okna)" }), procL)
+          ),
+          el("div", { className: "tui-bar" }, el("div", { css: "display:flex;gap:14px" }, tuiBtn("↑/↓", "Wybierz", () => {}), tuiBtn("k/Del", "Zamknij okno", kill), tuiBtn("q/Esc", "Wyjdź", exit)))
+        );
+        const meter = (lbl, pct, col, rt) => el("div", { className: "btop-meter" }, el("span", { css: "min-width:50px;color:var(--mut)", txt: lbl }), el("div", { className: "btop-bar-bg" }, el("div", { className: "btop-bar-fill", css: `width:${pct}%;background:${col}` })), el("span", { css: "min-width:72px;text-align:right", txt: rt }));
+        const render = () => {
+          if (closed) return;
+          const up = Math.floor((Date.now() - SysStats.bootTime) / 1000);
+          tR.textContent = `up ${String(Math.floor(up / 60)).padStart(2, "0")}:${String(up % 60).padStart(2, "0")} | ${new Date().toLocaleTimeString("pl-PL")}`;
+          const ld = Math.min(98, Math.max(4, ctx.wm.windows.size * 7 + Math.round(Math.random() * 14)));
+          SysStats.cpuH.push(ld); SysStats.cpuH.shift(); cpuSp.textContent = toSpark(SysStats.cpuH, 100);
+          cpuM.innerHTML = ""; cpuM.append(meter("CPU", ld, ld > 75 ? "var(--red)" : "var(--blu)", `${ld}%`));
+          memW.innerHTML = ""; const vb = JSON.stringify(ctx.vfs.root).length;
+          memW.append(meter("VFS", Math.min(100, Math.max(1, (vb / 5242880) * 100)).toFixed(1), "var(--grn)", `${(vb / 1024).toFixed(1)} KB`));
+          if (performance?.memory) memW.append(meter("HEAP", Math.min(100, (performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit) * 100).toFixed(1), "var(--yel)", `${(performance.memory.usedJSHeapSize / 1048576).toFixed(1)} MB`));
+          else { const dn = document.querySelectorAll("*").length; memW.append(meter("DOM", Math.min(100, (dn / 1500) * 100).toFixed(1), "var(--cyn)", `${dn} węz.`)); }
+          SysStats.netH.push(0); SysStats.netH.shift(); netSp.textContent = toSpark(SysStats.netH, Math.max(100, ...SysStats.netH));
+          netI.innerHTML = `Żądania: <b style="color:var(--fg)">${SysStats.netReq}</b><br>Pobrano: <b style="color:var(--fg)">${(SysStats.netBytes / 1024).toFixed(2)} KB</b><br>Host: <b style="color:var(--fg)">${SysStats.lastHost}</b> (${SysStats.lastMs} ms)`;
+          procs = [...ctx.wm.windows.values()]; if (sel >= procs.length) sel = Math.max(0, procs.length - 1);
+          procL.innerHTML = `<div class="btop-proc-row head"><span>PID</span><span>NAZWA</span><span>STAN</span><span>Z</span></div>`;
+          procs.forEach((w, idx) => procL.append(el("div", { className: "btop-proc-row" + (idx === sel ? " selected" : ""), onclick: () => { sel = idx; render(); } }, el("span", { txt: 1000 + w.id }), el("span", { css: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap", txt: w.title }), el("span", { txt: w.minimized ? "MIN" : "RUN" }), el("span", { txt: w.winEl.style.zIndex || "-" }))));
+        };
+        c.onkeydown = (e) => {
+          const k = e.key.toLowerCase();
+          if (k === "q" || e.key === "Escape") { e.preventDefault(); exit(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); render(); }
+          else if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(Math.max(0, procs.length - 1), sel + 1); render(); }
+          else if (k === "k" || e.key === "Delete") { e.preventDefault(); kill(); }
+        };
+        const tmr = setInterval(render, 1000); ctx.ui.enterAltScreen(c, () => { render(); c.focus(); });
+      });
+    }
+
+    function launchLess(text, title, ctx) {
+      return new Promise((resolve) => {
+        const sc = el("div", { className: "tui-scroll" }), stL = el("span"), sIn = el("input", { className: "app-input", css: "min-width:140px" });
+        const sW = el("div", { className: "hidden", css: "display:flex;align-items:center;gap:6px" }, "/", sIn);
+        const c = el("div", { className: "term-alt", tabIndex: 0 }, sc, el("div", { className: "tui-bar" }, stL, sW, el("span", { css: "color:var(--mut)", txt: "/ Szukaj | n Dalej | g/G | q Wyjdź" })));
+        const lines = text.split("\n"); let q = "", hits = [], hi = -1;
+        const render = () => {
+          sc.innerHTML = ""; hits = []; hi = -1; const rx = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi") : null;
+          lines.forEach((line, i) => {
+            const ct = el("span");
+            if (!rx || !line) ct.textContent = line || " ";
+            else { let last = 0; line.replace(rx, (m, off) => { if (off > last) ct.append(line.slice(last, off)); const mk = el("mark", { className: "less-hit", txt: m }); ct.append(mk); hits.push(mk); last = off + m.length; }); if (last < line.length) ct.append(line.slice(last)); }
+            sc.append(el("div", { className: "less-line" }, el("span", { className: "less-ln", txt: i + 1 }), ct));
+          });
+          stL.textContent = `${title} (${lines.length} linii)` + (q ? ` | Wyniki: ${hits.length}` : "");
+        };
+        const exit = () => { ctx.ui.exitAltScreen(); resolve(""); };
+        const nextHit = () => { if (hits.length) { hi = (hi + 1) % hits.length; hits[hi].scrollIntoView({ block: "center" }); } };
+        sIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); q = sIn.value; sW.classList.add("hidden"); render(); nextHit(); c.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); sW.classList.add("hidden"); c.focus(); } };
+        c.onkeydown = (e) => {
+          if (document.activeElement === sIn) return; const k = e.key;
+          if (k === "q" || k === "Q" || k === "Escape") { e.preventDefault(); exit(); }
+          else if (k === "/") { e.preventDefault(); sW.classList.remove("hidden"); sIn.value = q; sIn.focus(); }
+          else if (k === "n") { e.preventDefault(); nextHit(); }
+          else if (k === "ArrowDown" || k === "j") { e.preventDefault(); sc.scrollTop += 28; }
+          else if (k === "ArrowUp" || k === "k") { e.preventDefault(); sc.scrollTop -= 28; }
+          else if (k === "PageDown" || k === " ") { e.preventDefault(); sc.scrollTop += sc.clientHeight - 40; }
+          else if (k === "PageUp") { e.preventDefault(); sc.scrollTop -= sc.clientHeight - 40; }
+          else if (k === "g") { e.preventDefault(); sc.scrollTop = 0; }
+          else if (k === "G") { e.preventDefault(); sc.scrollTop = sc.scrollHeight; }
+        };
+        render(); ctx.ui.enterAltScreen(c, () => c.focus());
+      });
+    }
+
+    function launchJless(jsonStr, title, ctx) {
+      let data; try { data = JSON.parse(jsonStr); } catch { throw new Error("jless: zły JSON"); }
+      return new Promise((resolve) => {
+        const sc = el("div", { className: "tui-scroll" });
+        const c = el("div", { className: "term-alt", tabIndex: 0 }, sc, el("div", { className: "tui-bar" }, el("span", { txt: title }), el("span", { css: "color:var(--mut)", txt: "↑/↓ | Enter/←/→ | e/c | q Wyjdź" })));
+        const exp = new Set(["$"]); let rows = [], sel = 0;
+        const isObj = (v) => v !== null && typeof v === "object";
+        const build = (v, key, p, d) => { const e = isObj(v), open = exp.has(p); rows.push({ v, key, p, d, e, open }); if (e && open) (Array.isArray(v) ? v.map((it, i) => [it, `[${i}]`, `${p}[${i}]`]) : Object.keys(v).map((k) => [v[k], k, `${p}.${k}`])).forEach(([nv, nk, np]) => build(nv, nk, np, d + 1)); };
+        const expAll = (v, p) => { if (!isObj(v)) return; exp.add(p); (Array.isArray(v) ? v.map((it, i) => [it, `${p}[${i}]`]) : Object.keys(v).map((k) => [v[k], `${p}.${k}`])).forEach(([nv, np]) => expAll(nv, np)); };
+        const render = () => {
+          rows = []; build(data, null, "$", 0); if (sel >= rows.length) sel = Math.max(0, rows.length - 1); sc.innerHTML = "";
+          rows.forEach((r, i) => {
+            const vs = el("span");
+            if (r.e) { const isA = Array.isArray(r.v), cnt = isA ? r.v.length : Object.keys(r.v).length; vs.className = "j-mut"; vs.textContent = isA ? (r.open ? "[" : `[ ${cnt} ]`) : (r.open ? "{" : `{ ${cnt} }`); }
+            else { vs.className = typeof r.v === "string" ? "j-str" : typeof r.v === "number" ? "j-num" : "j-bool"; vs.textContent = typeof r.v === "string" ? JSON.stringify(r.v) : String(r.v); }
+            sc.append(el("div", { className: "jless-row" + (i === sel ? " selected" : ""), onclick: () => { sel = i; if (r.e) { exp.has(r.p) ? exp.delete(r.p) : exp.add(r.p); } render(); } }, "  ".repeat(r.d), el("span", { className: "j-mut", txt: r.e ? (r.open ? "▾ " : "▸ ") : "  " }), r.key !== null ? [el("span", { className: "j-key", txt: r.key }), ": "] : null, vs));
+          });
+          sc.children[sel]?.scrollIntoView({ block: "nearest" });
+        };
+        const exit = () => { ctx.ui.exitAltScreen(); resolve(""); };
+        c.onkeydown = (e) => {
+          const k = e.key, cur = rows[sel];
+          if (k === "q" || k === "Q" || k === "Escape") { e.preventDefault(); exit(); }
+          else if (k === "ArrowDown" || k === "j") { e.preventDefault(); sel = Math.min(rows.length - 1, sel + 1); render(); }
+          else if (k === "ArrowUp" || k === "k") { e.preventDefault(); sel = Math.max(0, sel - 1); render(); }
+          else if ((k === "Enter" || k === " ") && cur?.e) { e.preventDefault(); exp.has(cur.p) ? exp.delete(cur.p) : exp.add(cur.p); render(); }
+          else if (k === "ArrowRight" && cur?.e) { e.preventDefault(); exp.add(cur.p); render(); }
+          else if (k === "ArrowLeft" && cur?.e && exp.has(cur.p)) { e.preventDefault(); exp.delete(cur.p); render(); }
+          else if (k === "e") { e.preventDefault(); expAll(data, "$"); render(); }
+          else if (k === "c") { e.preventDefault(); exp.clear(); exp.add("$"); render(); }
+        };
+        render(); ctx.ui.enterAltScreen(c, () => c.focus());
+      });
+    }
+
+    function launchMC(ctx) {
+      return new Promise((resolve) => {
+        const panes = { left: { cwd: ctx.shell.cwd, items: [], idx: 0, head: el("div", { className: "mc-pane-head" }), list: el("div", { className: "mc-list" }) }, right: { cwd: ctx.shell.env.HOME, items: [], idx: 0, head: el("div", { className: "mc-pane-head" }), list: el("div", { className: "mc-list" }) } };
+        panes.left.el = el("div", { className: "mc-pane" }, panes.left.head, panes.left.list); panes.right.el = el("div", { className: "mc-pane" }, panes.right.head, panes.right.list);
+        let side = "left";
+        const render = () => ["left", "right"].forEach((s) => {
+          const p = panes[s]; if (!ctx.vfs.getNode(p.cwd)) p.cwd = "/"; p.head.textContent = p.cwd; p.items = [];
+          if (p.cwd !== "/") p.items.push({ name: "..", type: "dir", size: "UP" });
+          ctx.vfs.listDir(p.cwd).forEach((e) => p.items.push({ name: e.name, type: e.node.type, size: e.node.type === "dir" ? "DIR" : `${e.node.content.length}B` }));
+          if (p.idx >= p.items.length) p.idx = Math.max(0, p.items.length - 1);
+          p.el.classList.toggle("active", s === side); p.list.innerHTML = "";
+          p.items.forEach((it, i) => p.list.append(el("div", { className: "mc-row" + (it.type === "dir" ? " dir" : "") + (i === p.idx ? " selected" : ""), onclick: () => { side = s; p.idx = i; render(); }, ondblclick: () => { side = s; p.idx = i; actEnter(); } }, el("span", { txt: it.type === "dir" && it.name !== ".." ? `/${it.name}` : it.name }), el("span", { txt: it.size }))));
+        });
+        const getSel = () => { const p = panes[side], it = p.items[p.idx]; return it ? { p, it, abs: ctx.vfs.resolvePath(p.cwd, it.name) } : null; };
+        const actEnter = async () => { const s = getSel(); if (!s) return; if (s.it.type === "dir") { s.p.cwd = s.abs; s.p.idx = 0; render(); } else await launchLess(ctx.vfs.readFile(s.abs), s.abs, ctx); };
+        const actEdit = async () => { const s = getSel(); if (s && s.it.type !== "dir") await launchNano(s.abs, ctx.vfs.readFile(s.abs), false, ctx); };
+        const actCopy = () => { const s = getSel(); if (!s || s.it.name === ".." || s.it.type === "dir") return; const d = ctx.vfs.resolvePath(panes[side === "left" ? "right" : "left"].cwd, s.it.name); if (d !== s.abs) { ctx.vfs.writeFile(d, ctx.vfs.readFile(s.abs)); render(); } };
+        const actMove = () => { const s = getSel(); if (!s || s.it.name === ".." || s.it.type === "dir") return; const n = prompt("Przenieś:", ctx.vfs.resolvePath(panes[side === "left" ? "right" : "left"].cwd, s.it.name)); if (n) try { const d = ctx.vfs.resolvePath(s.p.cwd, n.trim()); if (d !== s.abs) { ctx.vfs.writeFile(d, ctx.vfs.readFile(s.abs)); ctx.vfs.rm(s.abs); render(); } } catch (e) { alert(e.message); } };
+        const actMkdir = () => { const n = prompt("Nowy katalog:"); if (n) try { ctx.vfs.mkdir(ctx.vfs.resolvePath(panes[side].cwd, n.trim())); render(); } catch (e) { alert(e.message); } };
+        const actDel = () => { const s = getSel(); if (s && s.it.name !== ".." && confirm(`Usunąć '${s.it.name}'?`)) try { ctx.vfs.rm(s.abs); render(); } catch (e) { alert(e.message); } };
+        const exit = () => { ctx.ui.exitAltScreen(); resolve(""); };
+        const c = el("div", { className: "term-alt", tabIndex: 0 }, el("div", { className: "mc-panes" }, panes.left.el, panes.right.el), el("div", { className: "tui-bar" }, tuiBtn("F3", "Podgląd", actEnter), tuiBtn("F4", "Edytuj", actEdit), tuiBtn("F5", "Kopiuj", actCopy), tuiBtn("F6", "Przenieś", actMove), tuiBtn("F7", "Folder", actMkdir), tuiBtn("F8", "Usuń", actDel), tuiBtn("F10", "Wyjdź", exit)));
+        c.onkeydown = (e) => {
+          const p = panes[side];
+          if (e.key === "Tab") { e.preventDefault(); side = side === "left" ? "right" : "left"; render(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); p.idx = Math.max(0, p.idx - 1); render(); }
+          else if (e.key === "ArrowDown") { e.preventDefault(); p.idx = Math.min(Math.max(0, p.items.length - 1), p.idx + 1); render(); }
+          else if (e.key === "Enter" || e.key === "F3" || e.key === "3") { e.preventDefault(); actEnter(); }
+          else if (e.key === "F4" || e.key === "4") { e.preventDefault(); actEdit(); }
+          else if (e.key === "F5" || e.key === "5") { e.preventDefault(); actCopy(); }
+          else if (e.key === "F6" || e.key === "6") { e.preventDefault(); actMove(); }
+          else if (e.key === "F7" || e.key === "7") { e.preventDefault(); actMkdir(); }
+          else if (e.key === "F8" || e.key === "8" || e.key === "Delete") { e.preventDefault(); actDel(); }
+          else if (e.key === "F10" || e.key === "q" || e.key === "Escape") { e.preventDefault(); exit(); }
+        };
+        ctx.ui.enterAltScreen(c, () => { render(); c.focus(); }, () => { render(); c.focus(); });
+      });
+    }
+
+    function launchWatch(sec, cmd, ctx) {
+      return new Promise((resolve) => {
+        const l = el("span", { css: "color:var(--cyn)" }), r = el("span", { css: "color:var(--mut)" }), bd = el("div", { className: "tui-scroll" });
+        const c = el("div", { className: "term-alt", tabIndex: 0 }, el("div", { className: "tui-bar top" }, l, r), bd);
+        let closed = false, rf = false;
+        const run = async () => {
+          if (closed || rf) return; rf = true; l.textContent = `Co ${sec}s: ${cmd}`; r.textContent = `${new Date().toLocaleTimeString("pl-PL")} | q/Ctrl+C Wyjdź`;
+          try { const o = await ctx.shell.executeSinglePipeline(cmd, null); if (!closed) { bd.style.color = "var(--fg)"; bd.textContent = o || "(pusto)"; } }
+          catch (e) { if (!closed) { bd.style.color = "var(--red)"; bd.textContent = e.message; } } finally { rf = false; }
+        };
+        const exit = () => { if (closed) return; closed = true; clearInterval(tmr); ctx.ui.exitAltScreen(); resolve(""); };
+        ctx.ui.onDisposeHooks.add(exit);
+        c.onkeydown = (e) => { if (e.key.toLowerCase() === "q" || e.key === "Escape" || (e.ctrlKey && e.key.toLowerCase() === "c")) { e.preventDefault(); exit(); } };
+        const tmr = setInterval(run, sec * 1000); ctx.ui.enterAltScreen(c, () => { run(); c.focus(); });
+      });
+    }
+
+    const ctxUi = (c) => { if (!c.ui) throw new Error("Wymaga terminala"); return true; };
+    const nanoCmd = async (a, c) => { ctxUi(c); const p = c.vfs.resolvePath(c.shell.cwd, a[0] || "nowy.txt", c.shell.env.HOME); const { parent } = c.vfs.getParentAndName(p); if (!parent || parent.type !== "dir") throw new Error("Zła ścieżka"); const n = c.vfs.getNode(p); if (n?.type === "dir") throw new Error("To katalog"); return launchNano(p, n ? n.content : "", !n, c); };
+    const websshCmd = async (a, c) => { c.wm.launchApp("webssh", { initialUrl: a.find((x) => /^https?:\/\//i.test(x)) || c.shell.env.WEBSSH_URL }); return ""; };
+    const DNS_T = { 1: "A", 2: "NS", 5: "CNAME", 6: "SOA", 12: "PTR", 15: "MX", 16: "TXT", 28: "AAAA" };
+
+    const Commands = {
+      help: async () => "BrowserOS v3.4:\n  ls [-l], cd, pwd, cat, echo, grep, mkdir, touch, rm [-rfv]\n  curl [opcje] <url> | dig [TYP] <domena> | exportfs / importfs | resetfs\nTUI: btop, mc, nano, less, jless, watch\nGUI: browser, calc, system, files, notepad, ssh/webssh, wallpaper\n",
+      nano: nanoCmd, edit: nanoCmd, ssh: websshCmd, webssh: websshCmd,
+      browser: async (a, c) => { c.wm.launchApp("browser", { initialUrl: a[0] || "browser://home" }); return ""; },
+      www: async (a, c) => { c.wm.launchApp("browser", { initialUrl: a[0] || "browser://home" }); return ""; },
+      calc: async (_, c) => { c.wm.launchApp("calc"); return ""; },
+      system: async (_, c) => { c.wm.launchApp("system"); return ""; },
+      sysinfo: async (_, c) => { c.wm.launchApp("system"); return ""; },
+      exportfs: async (_, c) => { exportVFS(c.vfs); return "Pobieranie kopii VFS (.json).\n"; },
+      importfs: async (_, c) => { importVFS(c.vfs); return ""; },
+      btop: async (_, c) => ctxUi(c) && launchBtop(c),
+      mc: async (_, c) => ctxUi(c) && launchMC(c),
+      less: async (a, c) => ctxUi(c) && launchLess(a[0] ? c.vfs.readFile(c.vfs.resolvePath(c.shell.cwd, a[0], c.shell.env.HOME)) : c.stdin || "", a[0] || "stdin", c),
+      jless: async (a, c) => ctxUi(c) && launchJless(a[0] ? c.vfs.readFile(c.vfs.resolvePath(c.shell.cwd, a[0], c.shell.env.HOME)) : c.stdin || "", a[0] || "JSON", c),
+      watch: async (a, c) => { ctxUi(c); let s = 2, i = 0; if (a[0] === "-n") { s = Math.max(.5, parseFloat(a[1]) || 2); i = 2; } const cmd = a.slice(i).join(" "); if (!cmd) throw new Error("watch [-n s] <cmd>"); return launchWatch(s, cmd, c); },
+      dig: async (args) => {
+        let type = "A", dom = null; for (const a of args) if (/^(A|AAAA|MX|TXT|NS|CNAME|SOA|PTR)$/i.test(a) && !dom && args.length > 1) type = a.toUpperCase(); else if (!a.startsWith("-")) dom = a;
+        if (!dom) throw new Error("dig [TYP] <domena>");
+        const t0 = performance.now(), res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(dom)}&type=${encodeURIComponent(type)}`, { credentials: "omit" }), raw = await res.text(), ms = Math.round(performance.now() - t0);
+        SysStats.netReq++; SysStats.netBytes += raw.length; SysStats.lastHost = dom; SysStats.lastMs = ms; SysStats.netH[SysStats.netH.length - 1] += raw.length;
+        const d = JSON.parse(raw), out = [`; --- dig ${dom} ${type} (${ms} ms) ---`];
+        if (d.Answer?.length) d.Answer.forEach((a) => out.push(`${a.name.padEnd(24)} ${String(a.TTL).padEnd(6)} IN ${(DNS_T[a.type] || a.type).toString().padEnd(6)} ${a.data}`)); else out.push(";; Brak odpowiedzi.");
+        return out.join("\n") + "\n";
+      },
+      curl: async (args, ctx) => {
+        let method = null, body = null, incH = false, headOnly = false, silent = false, outFile = null, useP = false, url = null; const headers = {};
+        for (let i = 0; i < args.length; i++) {
+          const a = args[i];
+          if (a === "-X") method = (args[++i] || "GET").toUpperCase();
+          else if (a === "-H") { const h = args[++i] || "", s = h.indexOf(":"); if (s > 0) headers[h.slice(0, s).trim()] = h.slice(s + 1).trim(); }
+          else if (a === "-d") { body = args[++i] ?? ""; if (!method) method = "POST"; }
+          else if (a === "-o") { outFile = args[++i]; if (!outFile) throw new Error("-o brak pliku"); }
+          else if (/^-[iIsp]+$/.test(a)) { if (a.includes("i")) incH = true; if (a.includes("I")) { headOnly = true; method = "HEAD"; } if (a.includes("s")) silent = true; if (a.includes("p")) useP = true; }
+          else if (!a.startsWith("-")) url = a; else throw new Error(`curl: ${a}`);
+        }
+        if (!url) throw new Error("curl [-X] [-H] [-d] [-i|-I] [-o plik] [-s] <url>");
+        if (url.startsWith("vfs://")) {
+          const txt = ctx.vfs.readFile(ctx.vfs.resolvePath(ctx.shell.cwd, url.slice(6), ctx.shell.env.HOME));
+          if (outFile) { const oa = ctx.vfs.resolvePath(ctx.shell.cwd, outFile, ctx.shell.env.HOME); ctx.vfs.writeFile(oa, txt); return silent ? "" : `Zapisano -> ${oa}\n`; }
+          return txt.endsWith("\n") ? txt : txt + "\n";
+        }
+        if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+        const fUrl = useP ? (ctx.shell.env.CORS_PROXY ? ctx.shell.env.CORS_PROXY + encodeURIComponent(url) : (() => { throw new Error("Brak CORS_PROXY"); })()) : url;
+        const opts = { method: method || "GET", headers, credentials: "omit" };
+        if (body !== null && opts.method !== "GET" && opts.method !== "HEAD") { opts.body = body; if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) headers["Content-Type"] = body.trim().startsWith("{") ? "application/json" : "application/x-www-form-urlencoded"; }
+        const t0 = performance.now(); let res;
+        try { res = await fetch(fUrl, opts); } catch { throw new Error(`curl: (CORS/Sieć) Brak dostępu do '${url}'.`); }
+        let ht = ""; if (incH || headOnly) { ht += `HTTP ${res.status}\n`; res.headers.forEach((v, k) => { ht += `${k}: ${v}\n`; }); if (!headOnly) ht += "\n"; }
+        if (headOnly) { SysStats.netReq++; SysStats.lastHost = new URL(url).hostname; SysStats.lastMs = Math.round(performance.now() - t0); return ht; }
+        const txt = await res.text(); SysStats.netReq++; SysStats.netBytes += txt.length; SysStats.lastHost = new URL(url).hostname; SysStats.lastMs = Math.round(performance.now() - t0); SysStats.netH[SysStats.netH.length - 1] += txt.length;
+        if (outFile) { const oa = ctx.vfs.resolvePath(ctx.shell.cwd, outFile, ctx.shell.env.HOME); ctx.vfs.writeFile(oa, txt); return silent ? "" : `Zapisano ${txt.length} B -> ${oa}\n`; }
+        const comb = ht + txt; return comb.endsWith("\n") ? comb : comb + "\n";
+      },
+      files: async (a, c) => { c.wm.launchApp("files", { initialPath: a[0] ? c.vfs.resolvePath(c.shell.cwd, a[0], c.shell.env.HOME) : c.shell.cwd }); return ""; },
+      notepad: async (a, c) => { c.wm.launchApp("notepad", { filePath: a[0] ? c.vfs.resolvePath(c.shell.cwd, a[0], c.shell.env.HOME) : null }); return ""; },
+      wallpaper: async (a, c) => { if (!a[0]) { c.wm.launchApp("wallpaper"); return ""; } const m = WALLPAPERS.find((w) => w.id === a[0]); if (!m) return `Motywy: ${WALLPAPERS.map((w) => w.id).join(", ")}\n`; c.vfs.writeFile("/etc/wallpaper.json", JSON.stringify({ type: "preset", id: m.id, dim: .25, fit: "cover" })); return `Tapeta: ${m.name}\n`; },
+      clear: async (_, c) => { if (c.ui) c.ui.clear(); return ""; },
+      pwd: async (_, c) => c.shell.cwd + "\n", whoami: async (_, c) => c.shell.env.USER + "\n",
+      env: async (_, c) => Object.entries(c.shell.env).map(([k, v]) => `${k}=${v}`).join("\n") + "\n",
+      export: async (a, c) => { if (!a.length) return Object.entries(c.shell.env).map(([k, v]) => `export ${k}=${v}`).join("\n") + "\n"; a.forEach((x) => { const i = x.indexOf("="); if (i <= 0) throw new Error("KLUCZ=WARTOŚĆ"); c.shell.env[x.slice(0, i)] = x.slice(i + 1); }); return ""; },
+      cd: async (a, c) => { const abs = c.vfs.resolvePath(c.shell.cwd, a[0] || "~", c.shell.env.HOME), n = c.vfs.getNode(abs); if (!n) throw new Error(`Brak: ${a[0]}`); if (n.type !== "dir") throw new Error("To nie katalog"); c.shell.cwd = abs; c.shell.env.PWD = abs; return ""; },
+      ls: async (a, c) => {
+        const lf = a.includes("-l"), ps = a.filter((x) => !x.startsWith("-")), tgs = ps.length ? ps : ["."]; let out = "";
+        for (const t of tgs) { const es = c.vfs.listDir(c.vfs.resolvePath(c.shell.cwd, t, c.shell.env.HOME)); if (tgs.length > 1) out += `${t}:\n`; if (!es.length) continue; out += (!lf ? es.map((e) => e.node.type === "dir" ? e.name + "/" : e.name).join("  ") : es.map(({ name, node }) => `${node.type === "dir" ? "d" : "-"}rwxr-xr-x ${node.type === "file" ? String(node.content.length).padStart(6) : "     -"} ${node.type === "dir" ? name + "/" : name}`).join("\n")) + "\n"; }
+        return out;
+      },
+      echo: async (a) => a.join(" ") + "\n",
+      cat: async (a, c) => a.length ? a.map((x) => c.vfs.readFile(c.vfs.resolvePath(c.shell.cwd, x, c.shell.env.HOME))).join("") : c.stdin || "",
+      mkdir: async (a, c) => { if (!a[0]) throw new Error("mkdir: brak nazwy"); a.forEach((x) => c.vfs.mkdir(c.vfs.resolvePath(c.shell.cwd, x, c.shell.env.HOME))); return ""; },
+      touch: async (a, c) => { if (!a[0]) throw new Error("touch: brak nazwy"); a.forEach((x) => { const p = c.vfs.resolvePath(c.shell.cwd, x, c.shell.env.HOME); if (!c.vfs.getNode(p)) c.vfs.writeFile(p, ""); }); return ""; },
+      rm: async (a, c) => {
+        let rec = false, frc = false, verb = false; const tgs = [];
+        for (const x of a) if (x.startsWith("-") && x.length > 1) for (const ch of x.slice(1)) { if (ch === "r" || ch === "R") rec = true; else if (ch === "f") frc = true; else if (ch === "v") verb = true; else throw new Error(`rm: -${ch}`); } else tgs.push(x);
+        if (!tgs.length) { if (frc) return ""; throw new Error("rm: brak argumentu"); }
+        let out = "";
+        for (const t of tgs) { const abs = c.vfs.resolvePath(c.shell.cwd, t, c.shell.env.HOME); if (abs === "/" || abs === c.shell.cwd || c.shell.cwd.startsWith(abs + "/")) throw new Error("rm: zablokowano"); const n = c.vfs.getNode(abs); if (!n) { if (frc) continue; throw new Error(`Brak: ${t}`); } if (n.type === "dir" && !rec) throw new Error(`${t}: katalog (użyj -r)`); c.vfs.rm(abs); if (verb) out += `usunięto '${abs}'\n`; }
+        return out;
+      },
+      grep: async (a, c) => { const ic = a.includes("-i"), cl = a.filter((x) => x !== "-i"); if (!cl[0]) throw new Error("grep: wzorzec"); const src = cl[1] ? c.vfs.readFile(c.vfs.resolvePath(c.shell.cwd, cl[1], c.shell.env.HOME)) : c.stdin; if (!src) return ""; const rx = new RegExp(cl[0], ic ? "i" : ""), m = src.split("\n").filter((l) => l && rx.test(l)); return m.length ? m.join("\n") + "\n" : ""; },
+      neofetch: async (_, c) => ["   .--.      user@" + c.shell.env.HOSTNAME, "  |o_o |     ------------------", "  |:_/ |     OS: BrowserOS v3.4 (by JanuszSpiewa)", " //   \\ \\    DE: WebWM + Taskbar", "(|     | )   TUI: btop, mc, nano, less, jless, watch", "/'\\_   _/`\\  Apps: Browser, Calc, Files, Notepad, WebSSH, System", "\\___)=(___/  VFS: " + (JSON.stringify(c.vfs.root).length / 1024).toFixed(2) + " KB", ""].join("\n"),
+      resetfs: async (_, c) => { c.vfs.reset(); c.shell.cwd = c.shell.env.HOME; c.shell.env.PWD = c.shell.cwd; return "System plików zresetowany.\n"; }
+    };
+
+    class TerminalUI {
+      constructor(cont, shell) {
+        this.outputEl = el("div"); this.promptEl = el("span", { className: "term-prompt-label" });
+        this.inputEl = el("input", { className: "term-input", type: "text", autocomplete: "off", spellcheck: false });
+        this.mainEl = el("div", {}, this.outputEl, el("div", { className: "term-prompt-row" }, this.promptEl, this.inputEl));
+        this.rootEl = el("div", { className: "term-root", tabIndex: 0 }, this.mainEl); cont.append(this.rootEl);
+        this.shell = shell; this.hi = 0; this.isAltActive = false; this.altEl = null; this.onRes = null; this.stack = []; this.onDisposeHooks = new Set();
+        this.bind(); this.updatePrompt();
+        try { this.print(this.shell.vfs.readFile("/etc/motd"), "info"); } catch { this.print("BrowserOS v3.4\n", "info"); }
+        requestAnimationFrame(() => this.inputEl.focus());
+      }
+      dispose() { for (const fn of this.onDisposeHooks) try { fn(); } catch {} this.onDisposeHooks.clear(); }
+      enterAltScreen(node, onReady, onResume) {
+        if (!this.isAltActive) { this.isAltActive = true; this.rootEl.classList.add("alt-active"); this.mainEl.classList.add("hidden"); }
+        else if (this.altEl) { this.altEl.classList.add("hidden"); this.stack.push({ node: this.altEl, onRes: this.onRes }); }
+        this.altEl = node; this.onRes = onResume || onReady; this.rootEl.append(node); if (onReady) onReady();
+      }
+      exitAltScreen() {
+        if (this.altEl) { this.altEl.remove(); this.altEl = null; }
+        if (this.stack.length) { const p = this.stack.pop(); this.altEl = p.node; this.onRes = p.onRes; this.altEl.classList.remove("hidden"); if (p.onRes) p.onRes(); }
+        else { this.onRes = null; this.isAltActive = false; this.rootEl.classList.remove("alt-active"); this.mainEl.classList.remove("hidden"); this.inputEl.focus(); this.scrollToBottom(); }
+      }
+      getPromptText() { return { uh: `${this.shell.env.USER}@${this.shell.env.HOSTNAME}`, p: this.shell.cwd.startsWith(this.shell.env.HOME) ? "~" + this.shell.cwd.slice(this.shell.env.HOME.length) : this.shell.cwd }; }
+      updatePrompt() { const { uh, p } = this.getPromptText(); this.promptEl.innerHTML = ""; this.promptEl.append(el("span", { className: "p-user", txt: uh }), ":", el("span", { className: "p-path", txt: p }), "$"); }
+      print(t, c = "") { if (!t) return; this.outputEl.append(el("div", { className: `term-line ${c}`.trim(), txt: t })); this.scrollToBottom(); }
+      printEcho(cmd) { const { uh, p } = this.getPromptText(); this.outputEl.append(el("div", { className: "term-line" }, el("span", { className: "p-user", txt: uh }), ":", el("span", { className: "p-path", txt: p }), `$ ${cmd}`)); }
+      clear() { this.outputEl.innerHTML = ""; }
+      scrollToBottom() { this.rootEl.scrollTop = this.rootEl.scrollHeight; }
+      bind() {
+        this.rootEl.onclick = () => { if (!this.isAltActive && !window.getSelection().toString()) this.inputEl.focus(); };
+        this.inputEl.onkeydown = async (e) => {
+          if (this.isAltActive) return;
+          if (e.key === "Enter") { const v = this.inputEl.value; this.inputEl.value = ""; this.printEcho(v); try { const r = await this.shell.execute(v, this); if (r) this.print(r); } catch (err) { this.print(err.message + "\n", "error"); } this.hi = this.shell.history.length; this.updatePrompt(); this.scrollToBottom(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); if (this.hi > 0) this.inputEl.value = this.shell.history[--this.hi] || ""; }
+          else if (e.key === "ArrowDown") { e.preventDefault(); if (this.hi < this.shell.history.length - 1) this.inputEl.value = this.shell.history[++this.hi] || ""; else { this.hi = this.shell.history.length; this.inputEl.value = ""; } }
+          else if (e.key === "Tab") { e.preventDefault(); const v = this.inputEl.value, m = this.shell.autocomplete(v); if (m.length === 1) { const ps = v.split(/\s+/); ps[ps.length - 1] = m[0]; this.inputEl.value = ps.join(" "); } else if (m.length > 1) { this.printEcho(v); this.print(m.join("  ") + "\n", "info"); } }
+          else if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); this.clear(); }
+          else if (e.ctrlKey && e.key.toLowerCase() === "c") { e.preventDefault(); this.printEcho(this.inputEl.value + "^C"); this.inputEl.value = ""; }
+        };
+      }
+    }
+
+    function renderFiles(body, wc, vfs, wm, opts = {}) {
+      let cwd = opts.initialPath || "/home/user";
+      const pIn = el("input", { className: "app-input", onkeydown: (e) => { if (e.key === "Enter") { const t = vfs.resolvePath(cwd, pIn.value.trim()); if (vfs.getNode(t)?.type === "dir") { cwd = t; render(); } else pIn.value = cwd; } } });
+      const list = el("div", { className: "fm-list" });
+      body.append(el("div", { className: "app-toolbar" },
+        el("button", { className: "app-btn", txt: "↑ Góra", onclick: () => { cwd = vfs.resolvePath(cwd, ".."); render(); } }), pIn,
+        el("button", { className: "app-btn", txt: "+ Plik", onclick: () => { const n = prompt("Nazwa pliku:"); if (n) try { vfs.writeFile(vfs.resolvePath(cwd, n.trim()), ""); } catch (e) { alert(e.message); } } }),
+        el("button", { className: "app-btn", txt: "+ Folder", onclick: () => { const n = prompt("Nazwa folderu:"); if (n) try { vfs.mkdir(vfs.resolvePath(cwd, n.trim())); } catch (e) { alert(e.message); } } }),
+        el("button", { className: "app-btn", txt: "💾 JSON", onclick: () => exportVFS(vfs) }),
+        el("button", { className: "app-btn", txt: "💻 Terminal", onclick: () => wm.launchApp("terminal", { initialCwd: cwd }) })
+      ), list);
+      const render = () => {
+        if (!vfs.getNode(cwd)) cwd = "/home/user"; pIn.value = cwd; wc.setTitle(`Eksplorator — ${cwd}`); list.innerHTML = "";
+        const es = vfs.listDir(cwd); if (!es.length) { list.append(el("div", { css: "padding:16px;color:var(--mut)", txt: "Brak plików" })); return; }
+        es.forEach(({ name, node }) => {
+          const abs = vfs.resolvePath(cwd, name);
+          list.append(el("div", {
+            className: "fm-row",
+            ondblclick: () => { if (node.type === "dir") { cwd = abs; render(); } else if (name.endsWith(".app")) { try { wm.launchApp(JSON.parse(node.content).app); } catch { wm.launchApp("notepad", { filePath: abs }); } } else if (name.endsWith(".html")) wm.launchApp("browser", { initialUrl: `vfs://${abs}` }); else wm.launchApp("notepad", { filePath: abs }); }
+          }, el("div", { css: "display:flex;align-items:center;gap:10px" }, node.type === "dir" ? "📁" : name.endsWith(".app") ? "⚙️" : name.endsWith(".html") ? "🧭" : "📄", el("span", { txt: name })),
+             el("div", { css: "color:var(--mut);font-size:12px;display:flex;align-items:center;gap:10px" }, node.type === "dir" ? "Folder" : `${node.content.length} B`, el("button", { className: "app-btn danger", txt: "Usuń", onclick: (e) => { e.stopPropagation(); try { vfs.rm(abs); } catch (err) { alert(err.message); } } }))));
+        });
+      };
+      wc.onClose(vfs.subscribe(render)); render();
+    }
+
+    function renderNotepad(body, wc, vfs, opts = {}) {
+      let path = opts.filePath || null, saved = "", dirty = false; if (path) try { const n = vfs.getNode(path); if (n?.type === "file") saved = n.content; } catch {}
+      const pIn = el("input", { className: "app-input", value: path || "/home/user/notatka.txt", onkeydown: (e) => { if (e.key === "Enter") open(); } });
+      const ta = el("textarea", { className: "np-textarea", spellcheck: false, value: saved }), sL = el("span"), sR = el("span");
+      const upd = (msg = null) => { wc.setTitle(`Edytor — ${path ? path.split("/").pop() : "Nowy"}${dirty ? " *" : ""}`); sL.textContent = msg || (dirty ? "Niezapisane zmiany" : "Zapisano"); const b = ta.value.slice(0, ta.selectionStart).split("\n"); sR.textContent = `Ln ${b.length}, Kol ${b[b.length - 1].length + 1}`; };
+      const save = () => { const t = vfs.resolvePath("/home/user", pIn.value.trim()); try { vfs.writeFile(t, ta.value, false); path = t; pIn.value = t; saved = ta.value; dirty = false; upd(`Zapisano: ${t}`); } catch (e) { upd(e.message); } };
+      const open = () => { const t = vfs.resolvePath("/home/user", pIn.value.trim()); try { const c = vfs.readFile(t); path = t; pIn.value = t; ta.value = c; saved = c; dirty = false; upd(`Wczytano: ${t}`); } catch (e) { upd(e.message); } };
+      ta.oninput = () => { dirty = ta.value !== saved; upd(); }; ta.onkeyup = () => upd(); ta.onclick = () => upd();
+      ta.onkeydown = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } else if (e.key === "Tab") { e.preventDefault(); const s = ta.selectionStart, end = ta.selectionEnd; ta.value = ta.value.slice(0, s) + "  " + ta.value.slice(end); ta.selectionStart = ta.selectionEnd = s + 2; ta.dispatchEvent(new Event("input")); } };
+      body.append(el("div", { className: "app-toolbar" }, pIn, el("button", { className: "app-btn", txt: "Otwórz", onclick: open }), el("button", { className: "app-btn primary", txt: "💾 Zapisz", onclick: save })), ta, el("div", { className: "np-statusbar" }, sL, sR));
+      upd(path || "Gotowy"); requestAnimationFrame(() => ta.focus());
+    }
+
+    function renderCalc(body, wc) {
+      let cur = "0", expr = "", rst = false;
+      const eEl = el("div", { className: "calc-expr" }), vEl = el("div", { className: "calc-val", txt: "0" });
+      const upd = () => { eEl.textContent = expr; vEl.textContent = cur; };
+      const press = (k) => {
+        if (k === "C") { cur = "0"; expr = ""; rst = false; }
+        else if (k === "⌫") { cur = rst || cur.length <= 1 ? "0" : cur.slice(0, -1); rst = false; }
+        else if (k === "±") { if (cur !== "0" && cur !== "Błąd") cur = cur.startsWith("-") ? cur.slice(1) : "-" + cur; }
+        else if (k === "%") { const n = parseFloat(cur); if (!isNaN(n)) cur = String(Number((n / 100).toFixed(10))); }
+        else if (["+", "-", "*", "/"].includes(k)) { if (cur === "Błąd") return; expr = (expr && !rst ? expr + cur : expr && rst ? expr.slice(0, -1) : cur) + k; rst = true; }
+        else if (k === "=") {
+          const full = (expr + cur).replace(/×/g, "*").replace(/÷/g, "/");
+          if (!/^[0-9+\-*/().\s]+$/.test(full)) { cur = "Błąd"; expr = ""; rst = true; upd(); return; }
+          try { const res = Function(`"use strict";return (${full})`)(); if (!isFinite(res)) throw 0; expr = full + " ="; cur = String(Number(res.toFixed(10))); rst = true; } catch { cur = "Błąd"; expr = ""; rst = true; }
+        } else if (k === ".") { if (rst) { cur = "0."; rst = false; } else if (!cur.includes(".")) cur += "."; }
+        else if (/^\d$/.test(k)) { cur = rst || cur === "0" || cur === "Błąd" ? k : cur + k; rst = false; }
+        upd();
+      };
+      const keys = ["C", "⌫", "%", "/", "7", "8", "9", "*", "4", "5", "6", "-", "1", "2", "3", "+", "±", "0", ".", "="];
+      const wrap = el("div", { className: "calc-wrap", tabIndex: 0 }, el("div", { className: "calc-disp" }, eEl, vEl),
+        el("div", { className: "calc-keys" }, keys.map((k) => el("button", { className: "calc-btn" + (k === "=" ? " eq" : ["/", "*", "-", "+", "%"].includes(k) ? " op" : k === "C" ? " clr" : ""), txt: k === "*" ? "×" : k === "/" ? "÷" : k, onclick: () => { press(k); wrap.focus(); } }))));
+      wrap.onkeydown = (e) => { const m = { Enter: "=", Backspace: "⌫", Escape: "C", ",": "." }, k = m[e.key] || e.key; if (/^[0-9+\-*/.%]$/.test(k) || ["=", "⌫", "C"].includes(k)) { e.preventDefault(); press(k); } };
+      body.append(wrap); wc.onFocus(() => wrap.focus()); requestAnimationFrame(() => wrap.focus());
+    }
+
+    function renderWebSSH(body, wc, opts = {}) {
+      const uIn = el("input", { className: "app-input", value: opts.initialUrl || "https://sshdock.com/app", onkeydown: (e) => { if (e.key === "Enter") uIn.value.includes("sshdock.com") ? openPop() : loadFrame(); } }), wrap = el("div", { className: "frame-wrap" });
+      const show = (t, l1, fn1, l2, fn2) => { wrap.innerHTML = ""; wrap.append(el("div", { className: "webssh-launch" }, el("div", { css: "font-size:38px", txt: "🌐" }), el("strong", { txt: t }), el("div", { css: "display:flex;gap:10px;flex-wrap:wrap;justify-content:center" }, el("button", { className: "app-btn green", txt: l1, onclick: fn1 }), el("button", { className: "app-btn primary", txt: l2, onclick: fn2 })))); };
+      const loadFrame = () => { const u = uIn.value.trim(); if (!u) return; wc.setTitle(`WebSSH — ${u}`); wrap.innerHTML = ""; wrap.append(el("iframe", { className: "app-frame", css: "background:#05070b", src: u, attrs: { allow: "clipboard-read; clipboard-write" } })); };
+      const openPop = () => { const u = uIn.value.trim(); if (!u) return; wc.setTitle(`WebSSH — ${u}`); window.open(u, "BrowserOS_WebSSH_" + Date.now(), "width=1080,height=720,menubar=no,toolbar=no,location=yes,status=no"); show("Sesja otwarta w Popup", "↗ Otwórz ponownie", openPop, "Otwórz ssheasy.com w oknie", () => { uIn.value = "https://ssheasy.com"; loadFrame(); }); };
+      show("WebSSH", "↗ Uruchom SSHDock", () => { uIn.value = "https://sshdock.com/app"; openPop(); }, "Otwórz ssheasy.com w oknie", () => { uIn.value = "https://ssheasy.com"; loadFrame(); });
+      body.append(el("div", { className: "app-toolbar" }, uIn, el("button", { className: "app-btn primary", txt: "Załaduj w oknie", onclick: loadFrame }), el("button", { className: "app-btn green", txt: "↗ Popup", onclick: openPop })),
+        el("div", { className: "sub-bar" },
+          el("button", { className: "app-btn green", txt: "↗ SSHDock", onclick: () => { uIn.value = "https://sshdock.com/app"; openPop(); } }),
+          el("button", { className: "app-btn", txt: "ssheasy.com", onclick: () => { uIn.value = "https://ssheasy.com"; loadFrame(); } }),
+          el("button", { className: "app-btn", txt: "ttyd (:7681)", onclick: () => { uIn.value = "http://localhost:7681"; loadFrame(); } })), wrap);
+    }
+
+    function renderBrowser(body, wc, vfs, wm, opts = {}) {
+      const hist = []; let hi = -1;
+      const bBack = el("button", { className: "app-btn", txt: "←", onclick: () => { if (hi > 0) nav(hist[--hi], false); } });
+      const bFwd = el("button", { className: "app-btn", txt: "→", onclick: () => { if (hi < hist.length - 1) nav(hist[++hi], false); } });
+      const uIn = el("input", { className: "app-input", onkeydown: (e) => { if (e.key === "Enter") nav(uIn.value); } }), view = el("div", { className: "frame-wrap" });
+      const nav = (raw, push = true) => {
+        let u = (raw || "browser://home").trim();
+        if (!u.startsWith("browser://") && !u.startsWith("vfs://") && !/^https?:\/\//i.test(u)) u = u.includes(".") && !u.includes(" ") ? "https://" + u : `https://pl.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(u)}`;
+        if (push) { hist.splice(hi + 1); hist.push(u); hi = hist.length - 1; }
+        uIn.value = u; bBack.disabled = hi <= 0; bFwd.disabled = hi >= hist.length - 1; wc.setTitle(`Przeglądarka — ${u}`); view.innerHTML = "";
+        if (u === "browser://home") {
+          const sIn = el("input", { className: "app-input", placeholder: "Adres URL lub hasło do Wikipedii..." });
+          const tiles = [["📚", "Wikipedia PL", () => nav("https://pl.m.wikipedia.org")], ["🗺️", "OpenStreetMap", () => nav("https://www.openstreetmap.org/export/embed.html?bbox=14.1,49.0,24.1,54.9&layer=mapnik")], ["🐙", "GitHub JanuszSpiewa", () => window.open("https://github.com/JanuszSpiewa/", "_blank")], ["📄", "demo.html (VFS)", () => nav("vfs:///home/user/Desktop/demo.html")]].map(([ico, nm, fn]) => el("div", { className: "br-tile", onclick: fn }, el("div", { css: "font-size:24px", txt: ico }), el("span", { txt: nm })));
+          view.append(el("div", { className: "br-home" }, el("div", { css: "font-size:40px", txt: "🧭" }), el("strong", { css: "font-size:20px", txt: "BrowserOS Web" }),
+            el("form", { css: "display:flex;gap:8px;width:100%;max-width:500px", onsubmit: (e) => { e.preventDefault(); if (sIn.value.trim()) nav(sIn.value.trim()); } }, sIn, el("button", { className: "app-btn primary", type: "submit", txt: "Szukaj" })), el("div", { className: "br-grid" }, tiles)));
+          return;
+        }
+        if (u.startsWith("vfs://")) {
+          const abs = vfs.resolvePath("/home/user", u.slice(6));
+          try { const c = vfs.readFile(abs); view.append(/\.html?$/i.test(abs) ? el("iframe", { className: "app-frame", attrs: { sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox" }, srcdoc: c }) : el("pre", { className: "tui-scroll", txt: c })); }
+          catch (e) { view.append(el("div", { css: "padding:24px;color:var(--red)", txt: e.message })); }
+          return;
+        }
+        view.append(el("iframe", { className: "app-frame", src: u }));
+      };
+      body.append(
+        el("div", { className: "app-toolbar" }, bBack, bFwd, el("button", { className: "app-btn", txt: "↻", onclick: () => { if (hi >= 0) nav(hist[hi], false); } }), uIn,
+          el("button", { className: "app-btn primary", txt: "Idź", onclick: () => nav(uIn.value) }), el("button", { className: "app-btn", txt: "↗", onclick: () => { if (/^https?:\/\//i.test(uIn.value)) window.open(uIn.value, "_blank"); } })),
+        el("div", { className: "sub-bar" },
+          el("button", { className: "app-btn", txt: "🏠 Start", onclick: () => nav("browser://home") }),
+          el("button", { className: "app-btn", txt: "📚 Wikipedia", onclick: () => nav("https://pl.m.wikipedia.org") }),
+          el("button", { className: "app-btn", txt: "🗺️ Mapa", onclick: () => nav("https://www.openstreetmap.org/export/embed.html?bbox=14.1,49.0,24.1,54.9&layer=mapnik") }),
+          el("button", { className: "app-btn", txt: "📄 demo.html", onclick: () => nav("vfs:///home/user/Desktop/demo.html") }),
+          el("button", { className: "app-btn green", txt: "🐙 GitHub JanuszSpiewa ↗", onclick: () => window.open("https://github.com/JanuszSpiewa/", "_blank") })), view
+      );
+      nav(opts.initialUrl || "browser://home");
+    }
+
+    function renderSystem(body, wc, vfs, wm) {
+      const ct = el("div", { className: "sys-body" }), t1 = el("button", { className: "app-btn primary", txt: "📊 System & Micro$$hit" }), t2 = el("button", { className: "app-btn", txt: "👥 Twórcy" });
+      const show = (tab) => {
+        t1.classList.toggle("primary", tab === 1); t2.classList.toggle("primary", tab === 2);
+        if (tab === 1) {
+          const kb = (JSON.stringify(vfs.root).length / 1024).toFixed(1);
+          ct.innerHTML = `<div class="sys-hero"><div style="font-size:42px">🐧</div><div><b style="font-size:16px">BrowserOS v3.4 "No-Telemetry Edition"</b><div style="color:var(--mut);margin-top:4px">Jądro: Web-VFS 3.4 | Powłoka: bsh | VFS: ${kb} KB | Okna: ${wm.windows.size} | ${window.innerWidth}x${window.innerHeight}</div></div></div>
+          <table class="sys-table"><tr><th>Cecha</th><th>BrowserOS v3.4</th><th>Micro$$hit Windoze 11</th></tr>
+          <tr><td>Rozmiar</td><td style="color:var(--grn);font-weight:600">~25 KB (1 plik HTML)</td><td style="color:var(--red)">64+ GB</td></tr>
+          <tr><td>Aktualizacje o 02:30</td><td style="color:var(--grn);font-weight:600">0 (Nigdy)</td><td style="color:var(--red)">Wymuszony restart</td></tr>
+          <tr><td>Telemetria i reklamy</td><td style="color:var(--grn);font-weight:600">0%</td><td style="color:var(--red)">Candy Crush & Copilot</td></tr>
+          <tr><td>Konto online</td><td style="color:var(--grn);font-weight:600">Nie</td><td style="color:var(--red)">Wymagane</td></tr>
+          <tr><td>Czas startu</td><td style="color:var(--grn);font-weight:600">&lt; 0.1 s</td><td style="color:var(--red)">Zależy od OneDrive</td></tr></table>`;
+        } else {
+          ct.innerHTML = `<div class="sys-hero"><div style="font-size:40px">🛠️</div><div><b style="font-size:16px">Twórcy BrowserOS</b><div style="color:var(--mut);margin-top:4px">Czysty HTML, CSS i JavaScript.</div></div></div>
+          <div style="background:#161b22;border:1px solid var(--brd);border-radius:8px;padding:16px;line-height:1.9">
+          • <b>Pomysłodawca &amp; Architekt:</b> <a href="https://github.com/JanuszSpiewa/" target="_blank" style="color:var(--blu);text-decoration:none">JanuszSpiewa</a><br>
+          • <b>Inspiracja:</b> DopeOS (<i>os.allar.lol</i>)<br>
+          • <b>Licencja duchowa:</b> Wolne od Micro$$hitu i telemetrii.</div>`;
+        }
+      };
+      t1.onclick = () => show(1); t2.onclick = () => show(2);
+      body.append(el("div", { className: "app-toolbar" }, t1, t2,
+        el("button", { className: "app-btn", txt: "💾 Eksport JSON", onclick: () => exportVFS(vfs) }),
+        el("button", { className: "app-btn", txt: "📂 Import JSON", onclick: () => importVFS(vfs) }),
+        el("button", { className: "app-btn danger", txt: "💥 BSOD", onclick: () => document.getElementById("bsod-overlay").classList.remove("hidden") })
+      ), ct);
+      show(1);
+    }
+
+    const getWpCfg = (vfs) => { try { return JSON.parse(vfs.readFile("/etc/wallpaper.json")); } catch { return { type: "preset", id: "aurora", dim: .25, fit: "cover" }; } };
+    const compressImg = (file) => new Promise((res, rej) => {
+      const r = new FileReader(); r.onerror = () => rej(new Error("Błąd odczytu"));
+      r.onload = () => {
+        const im = new Image(); im.onerror = () => rej(new Error("Zły obraz"));
+        im.onload = () => { let w = im.width, h = im.height; if (w > 1920 || h > 1080) { const k = Math.min(1920 / w, 1080 / h); w = Math.round(w * k); h = Math.round(h * k); } const cv = el("canvas", { width: w, height: h }); cv.getContext("2d").drawImage(im, 0, 0, w, h); res(cv.toDataURL("image/jpeg", .85)); };
+        im.src = r.result;
+      }; r.readAsDataURL(file);
+    });
+
+    function renderWallpaper(body, wc, vfs) {
+      const grid = el("div", { className: "wp-grid" }), fIn = el("input", { type: "file", accept: "image/*", className: "hidden" }), uIn = el("input", { className: "app-input", placeholder: "https://..." }), dSl = el("input", { type: "range", min: "0", max: "0.75", step: "0.05" }), fSel = el("select", { className: "app-btn", html: `<option value="cover">Wypełnij</option><option value="contain">Dopasuj</option>` });
+      const dz = el("div", { className: "wp-dropzone" }, el("div", { css: "display:flex;gap:8px;flex-wrap:wrap" }, fIn, el("button", { className: "app-btn primary", txt: "🖼️ Plik z dysku", onclick: () => fIn.click() }), uIn, el("button", { className: "app-btn", txt: "Ustaw URL", onclick: () => { if (uIn.value.trim()) save({ ...getWpCfg(vfs), type: "url", url: uIn.value.trim() }); } })), el("div", { css: "display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mut)" }, "Przyciemnienie:", dSl, fSel));
+      const save = (cfg) => { try { vfs.writeFile("/etc/wallpaper.json", JSON.stringify(cfg)); } catch (e) { alert(e.message); } };
+      const handle = async (f) => { if (f?.type.startsWith("image/")) try { save({ ...getWpCfg(vfs), type: "image", dataUrl: await compressImg(f) }); } catch (e) { alert(e.message); } };
+      fIn.onchange = () => { if (fIn.files[0]) handle(fIn.files[0]); };
+      dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); }; dz.ondragleave = () => dz.classList.remove("dragover");
+      dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("dragover"); if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); };
+      dSl.oninput = () => save({ ...getWpCfg(vfs), dim: parseFloat(dSl.value) }); fSel.onchange = () => save({ ...getWpCfg(vfs), fit: fSel.value });
+      const render = () => {
+        const cfg = getWpCfg(vfs); dSl.value = cfg.dim ?? .25; fSel.value = cfg.fit || "cover"; uIn.value = cfg.type === "url" ? cfg.url : ""; grid.innerHTML = "";
+        WALLPAPERS.forEach((wp) => grid.append(el("div", { className: "wp-card" + (cfg.type === "preset" && cfg.id === wp.id ? " active" : ""), onclick: () => save({ ...cfg, type: "preset", id: wp.id }) }, el("div", { className: "wp-preview", css: `background-image:${wp.css};${wp.size ? "background-size:" + wp.size : ""}` }), el("div", { css: "padding:5px 8px;font-size:12px;text-align:center", txt: wp.name }))));
+      };
+      body.append(el("div", { className: "wp-body" }, el("div", {}, el("div", { css: "font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px", txt: "MOTYWY WBUDOWANE" }), grid), el("div", {}, el("div", { css: "font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px", txt: "WŁASNA TAPETA" }), dz)));
+      wc.onClose(vfs.subscribe(render)); render();
+    }
+
+    class WindowManager {
+      constructor(layer, tb, vfs) { this.layer = layer; this.tb = tb; this.vfs = vfs; this.windows = new Map(); this.nextId = 1; this.z = 10; this.activeId = null; }
+      launchApp(app, opts = {}) {
+        const defs = {
+          terminal: { title: "Terminal", icon: "💻", w: 760, h: 490, fn: (b, wc) => { const sh = new Shell(this.vfs, Commands, this); if (opts.initialCwd && this.vfs.getNode(opts.initialCwd)?.type === "dir") { sh.cwd = opts.initialCwd; sh.env.PWD = opts.initialCwd; } const tm = new TerminalUI(b, sh); wc.onClose(() => tm.dispose()); wc.onFocus(() => { if (!tm.isAltActive) tm.inputEl.focus(); else if (tm.altEl) tm.altEl.focus(); }); } },
+          browser: { title: "Przeglądarka", icon: "🧭", w: 860, h: 560, fn: (b, wc) => renderBrowser(b, wc, this.vfs, this, opts) },
+          files: { title: "Eksplorator plików", icon: "📁", w: 640, h: 430, fn: (b, wc) => renderFiles(b, wc, this.vfs, this, opts) },
+          notepad: { title: "Edytor tekstu", icon: "📝", w: 660, h: 460, fn: (b, wc) => renderNotepad(b, wc, this.vfs, opts) },
+          calc: { title: "Kalkulator", icon: "🧮", w: 300, h: 400, fn: (b, wc) => renderCalc(b, wc) },
+          webssh: { title: "WebSSH", icon: "🌐", w: 820, h: 540, fn: (b, wc) => renderWebSSH(b, wc, opts) },
+          wallpaper: { title: "Tapety i wygląd", icon: "🎨", w: 560, h: 470, fn: (b, wc) => renderWallpaper(b, wc, this.vfs) },
+          system: { title: "System i twórcy", icon: "🐧", w: 620, h: 460, fn: (b, wc) => renderSystem(b, wc, this.vfs, this) }
+        };
+        const d = defs[app]; if (!d) return;
+        const id = this.nextId++, off = ((id - 1) % 7) * 26, tSpan = el("span", { txt: d.title }), body = el("div", { className: "win-body" });
+        const tb = el("div", { className: "win-titlebar" }, el("div", { className: "win-title-left" }, d.icon, tSpan), el("div", { className: "win-controls" }, el("button", { className: "win-ctrl-btn", txt: "—", onclick: () => this.minimizeWindow(id) }), el("button", { className: "win-ctrl-btn", txt: "□", onclick: () => this.toggleMax(id) }), el("button", { className: "win-ctrl-btn close", txt: "✕", onclick: () => this.closeWindow(id) })));
+        const winEl = el("div", { className: "os-window", css: `width:${Math.min(d.w, window.innerWidth - 32)}px;height:${Math.min(d.h, window.innerHeight - 80)}px;left:${Math.max(16, 48 + off)}px;top:${Math.max(16, 28 + off)}px` }, tb, body);
+        this.layer.append(winEl);
+        const cHooks = new Set(), fHooks = new Set(), st = { id, icon: d.icon, title: d.title, winEl, tSpan, minimized: false, maximized: false, cHooks, fHooks };
+        this.windows.set(id, st);
+        let drag = null;
+        tb.onpointerdown = (e) => { if (e.target.closest(".win-controls")) return; this.focusWindow(id); if (!st.maximized) { drag = { sx: e.clientX, sy: e.clientY, ox: winEl.offsetLeft, oy: winEl.offsetTop }; tb.setPointerCapture(e.pointerId); } };
+        tb.onpointermove = (e) => { if (!drag) return; winEl.style.left = `${Math.max(-winEl.offsetWidth + 80, drag.ox + e.clientX - drag.sx)}px`; winEl.style.top = `${Math.max(0, drag.oy + e.clientY - drag.sy)}px`; };
+        tb.onpointerup = () => { drag = null; };
+        tb.ondblclick = (e) => { if (!e.target.closest(".win-controls")) this.toggleMax(id); };
+        winEl.onpointerdown = () => this.focusWindow(id);
+        d.fn(body, { setTitle: (t) => { st.title = t; tSpan.textContent = t; this.renderTaskbar(); }, onClose: (fn) => cHooks.add(fn), onFocus: (fn) => fHooks.add(fn) });
+        this.focusWindow(id); return id;
+      }
+      focusWindow(id) {
+        const w = this.windows.get(id); if (!w) return;
+        if (w.minimized) { w.minimized = false; w.winEl.classList.remove("hidden"); }
+        this.activeId = id; w.winEl.style.zIndex = ++this.z;
+        for (const [wid, it] of this.windows) it.winEl.classList.toggle("active", wid === id);
+        for (const fn of w.fHooks) fn(); this.renderTaskbar();
+      }
+      minimizeWindow(id) { const w = this.windows.get(id); if (w) { w.minimized = true; w.winEl.classList.add("hidden"); if (this.activeId === id) this.activeId = null; this.renderTaskbar(); } }
+      toggleMax(id) { const w = this.windows.get(id); if (w) { w.maximized = !w.maximized; w.winEl.classList.toggle("maximized", w.maximized); } }
+      closeWindow(id) {
+        const w = this.windows.get(id); if (!w) return;
+        for (const fn of w.cHooks) try { fn(); } catch {}
+        w.winEl.remove(); this.windows.delete(id);
+        if (this.activeId === id) { this.activeId = null; const vis = [...this.windows.values()].filter((x) => !x.minimized).sort((a, b) => Number(b.winEl.style.zIndex) - Number(a.winEl.style.zIndex)); if (vis.length) this.focusWindow(vis[0].id); }
+        this.renderTaskbar();
+      }
+      renderTaskbar() {
+        this.tb.innerHTML = "";
+        for (const w of this.windows.values()) this.tb.append(el("button", { className: "tb-win-btn" + (w.id === this.activeId && !w.minimized ? " active" : "") + (w.minimized ? " minimized" : ""), onclick: () => { if (w.minimized) this.focusWindow(w.id); else if (this.activeId === w.id) this.minimizeWindow(w.id); else this.focusWindow(w.id); } }, w.icon, el("span", { css: "overflow:hidden;text-overflow:ellipsis", txt: w.title })));
+      }
+    }
+
+    const vfs = new VFS(), wm = new WindowManager(document.getElementById("desktop-windows"), document.getElementById("taskbar-windows"), vfs);
+    const desk = document.getElementById("desktop"), dIcons = document.getElementById("desktop-icons"), ctxM = document.getElementById("context-menu");
+    const sBtn = document.getElementById("start-btn"), sMenu = document.getElementById("start-menu"), tVfs = document.getElementById("tray-vfs"), tClk = document.getElementById("tray-clock"), bsod = document.getElementById("bsod-overlay");
+
+    const applyWp = () => {
+      const cfg = getWpCfg(vfs), dim = cfg.dim ?? .25, fit = cfg.fit || "cover";
+      if ((cfg.type === "image" && cfg.dataUrl) || (cfg.type === "url" && cfg.url)) {
+        const src = cfg.type === "image" ? cfg.dataUrl : cfg.url.replace(/"/g, '\\"');
+        desk.style.backgroundImage = `linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim})),url("${src}")`;
+        desk.style.backgroundSize = `100% 100%,${fit}`; desk.style.backgroundRepeat = "no-repeat,no-repeat";
+      } else {
+        const wp = WALLPAPERS.find((w) => w.id === cfg.id) || WALLPAPERS[0];
+        desk.style.backgroundImage = wp.css; desk.style.backgroundSize = wp.size || "cover"; desk.style.backgroundRepeat = wp.size ? "repeat,repeat,no-repeat" : "no-repeat";
+      }
+    };
+
+    const renderDesk = () => {
+      dIcons.innerHTML = ""; let es = []; try { es = vfs.listDir("/home/user/Desktop"); } catch {}
+      es.forEach(({ name, node }) => {
+        let lbl = name, ico = node.type === "dir" ? "📁" : name.endsWith(".html") ? "🧭" : "📄", app = null;
+        if (node.type === "file" && name.endsWith(".app")) try { const c = JSON.parse(node.content); lbl = c.label || name; ico = c.icon || "⚙️"; app = c.app; } catch {}
+        const item = el("div", {
+          className: "desk-icon",
+          onclick: (e) => { e.stopPropagation(); dIcons.querySelectorAll(".desk-icon").forEach((x) => x.classList.remove("selected")); item.classList.add("selected"); closeMenus(); },
+          ondblclick: (e) => { e.stopPropagation(); const abs = `/home/user/Desktop/${name}`; if (app) wm.launchApp(app); else if (node.type === "dir") wm.launchApp("files", { initialPath: abs }); else if (name.endsWith(".html")) wm.launchApp("browser", { initialUrl: `vfs://${abs}` }); else wm.launchApp("notepad", { filePath: abs }); }
+        }, el("div", { className: "desk-icon-glyph", txt: ico }), el("div", { className: "desk-icon-label", txt: lbl }));
+        dIcons.append(item);
+      });
+      tVfs.textContent = `VFS: ${(JSON.stringify(vfs.root).length / 1024).toFixed(1)} KB`;
+    };
+
+    const updClock = () => {
+      const n = new Date(), day = n.toLocaleDateString("pl-PL", { weekday: "long" }), date = n.toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" }), time = n.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      tClk.textContent = `${day}, ${date} • ${time}`;
+    };
+    const closeMenus = () => { sMenu.classList.add("hidden"); sBtn.classList.remove("open"); ctxM.classList.add("hidden"); };
+
+    sBtn.onclick = (e) => { e.stopPropagation(); ctxM.classList.add("hidden"); const o = sMenu.classList.contains("hidden"); sMenu.classList.toggle("hidden", !o); sBtn.classList.toggle("open", o); };
+    sMenu.querySelectorAll("[data-launch]").forEach((b) => { b.onclick = () => { wm.launchApp(b.dataset.launch); closeMenus(); }; });
+    document.getElementById("sm-export").onclick = () => { exportVFS(vfs); closeMenus(); };
+    document.getElementById("sm-import").onclick = () => { importVFS(vfs); closeMenus(); };
+    document.getElementById("sm-reset").onclick = () => { if (confirm("Przywrócić domyślny system plików?")) vfs.reset(); closeMenus(); };
+    desk.oncontextmenu = (e) => {
+      if (e.target.closest(".os-window")) return; e.preventDefault(); sMenu.classList.add("hidden"); sBtn.classList.remove("open");
+      ctxM.style.left = `${Math.max(8, Math.min(e.clientX, window.innerWidth - 225))}px`; ctxM.style.top = `${Math.max(8, Math.min(e.clientY, window.innerHeight - 285))}px`; ctxM.classList.remove("hidden");
+    };
+    ctxM.querySelectorAll("[data-ctx]").forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation(); const act = b.dataset.ctx; closeMenus();
+        if (act === "terminal") wm.launchApp("terminal", { initialCwd: "/home/user/Desktop" });
+        else if (["browser", "calc", "wallpaper", "system"].includes(act)) wm.launchApp(act);
+        else if (act === "newfile") { const n = prompt("Nazwa pliku:"); if (n) try { vfs.writeFile(vfs.resolvePath("/home/user/Desktop", n.trim()), ""); } catch (err) { alert(err.message); } }
+        else if (act === "newdir") { const n = prompt("Nazwa folderu:"); if (n) try { vfs.mkdir(vfs.resolvePath("/home/user/Desktop", n.trim())); } catch (err) { alert(err.message); } }
+      };
+    });
+    desk.onclick = () => { closeMenus(); dIcons.querySelectorAll(".desk-icon").forEach((x) => x.classList.remove("selected")); };
+    bsod.onclick = () => bsod.classList.add("hidden");
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenus(); bsod.classList.add("hidden"); } });
+
+    vfs.subscribe(() => { renderDesk(); applyWp(); });
+    renderDesk(); applyWp(); updClock(); setInterval(updClock, 1000);
+    wm.launchApp("terminal");
+  </script>
+</body>
+</html>

@@ -6,6 +6,8 @@
 ![Version](https://img.shields.io/badge/wersja-v3.4-3fb950?style=flat-square)
 ![Telemetry](https://img.shields.io/badge/telemetria-0%25-brightgreen?style=flat-square)
 
+
+
 ---
 
 ## ✨ Główne możliwości
@@ -62,7 +64,9 @@ exportfs
 ```
 
 > **Wskazówka:** Aby zaktualizować domyślne ikony na pulpicie po podmianie wersji pliku HTML, wpisz w Terminalu `resetfs` lub wybierz **Start → Resetuj system plików**.
-
+>
+> Zobacz na żywo 
+ [BrowserOS](https://januszspiewa.github.io/BrowserOS/)
 ---
 
 ## 👥 Twórcy i inspiracja

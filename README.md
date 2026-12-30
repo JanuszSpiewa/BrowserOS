@@ -67,6 +67,22 @@ exportfs
 >
 > Zobacz na żywo 
  [BrowserOS](https://januszspiewa.github.io/BrowserOS/)
+>
+> ## 📸 Zrzuty ekranu — BrowserOS v3.4
+
+![Menu Start](./screeny/BrowserOS-v3.4-menu-start.png)
+
+![Terminal](./screeny/BrowserOS-v3.4-terminal.png)
+
+![Terminal – help](./screeny/BrowserOS-v3.4-terminal-polecenie-help.png)
+
+![Edytor tekstu](./screeny/BrowserOS-v3.4-edytor-tekstu.png)
+
+![Kalkulator i informacje o systemie](./screeny/BrowserOS-v3.4-kalkulator-i-informacje-o-systemie.png)
+
+![Resetowanie systemu plików](./screeny/BrowserOS-v3.4-menu-start-opcja-resetuj-system-plikow.png)
+
+![Strona główna](./screeny/JanuszSpiewa-strona-glowna-EN.png)
 ---
 
 ## 👥 Twórcy i inspiracja

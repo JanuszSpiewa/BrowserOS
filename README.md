@@ -17,6 +17,7 @@
 * **Kopie zapasowe JSON** — pełny eksport i import zawartości `VFS` do pliku `.json` (`exportfs` / `importfs` lub z Menu Start).
 * **Menadżer Okien (`WebWM`)** — przeciąganie okien, zmiana rozmiaru, minimalizacja na pasek zadań, maksymalizacja, Menu Start, menu pod prawym przyciskiem myszy na pulpicie oraz zegar z datą i dniem tygodnia.
 * **Powłoka `bsh`** — obsługa potoków (`|`), przekierowań (`>`, `>>`), łączenia poleceń (`&&`, `;`), masek (`*`, `?`), zmiennych środowiskowych (`export`), historii (`↑`/`↓`) i autouzupełniania (`Tab`).
+* Automatyczne zmienianie języka na Angielski jeśli przeglądarka nie ma ustwionego języka polskiego // Automatically switch the language to English if the browser is not set to Polish.
 
 ---
 

@@ -82,7 +82,6 @@ exportfs
 
 ![Resetowanie systemu plików](./screeny/BrowserOS-v3.4-menu-start-opcja-resetuj-system-plikow.png)
 
-![Strona główna](./screeny/JanuszSpiewa-strona-glowna-EN.png)
 ---
 
 ## 👥 Twórcy i inspiracja
